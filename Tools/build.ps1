@@ -103,5 +103,5 @@ Get-ChildItem $Dump -Directory | Where-Object { $_.Name -notin 'sce_sys', 'sce_m
 Get-ChildItem $Dump -File | Where-Object { $_.Name -ne 'eboot.bin' -and $_.Length -lt 64MB } | ForEach-Object { Copy-Item $_.FullName "$App0\" -Force }
 # AnyPS5 needs system-font substitutes (Noto, SIL OFL) in Output\anyps5-fonts; see PROGRESS.md.
 # Launch with APS5_HOST_IMPORT_MIB=15000 (the default 12 GB budget stalls the GPU queue): see Tools\run.ps1.
-un.ps1.
+un.ps1
 Step "Done: $Out\AstroPlayroom.exe"
