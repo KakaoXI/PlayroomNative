@@ -37,3 +37,15 @@ va          = 0x19097f0
 expected    = "cd41"
 value       = "6690"
 description = "int 0x41 debugger break after physics NaN assert -> 2-byte NOP (game continues by design)"
+
+# Cooling Springs reports ~1,700 NaN asserts per second (PhysicsRigidBody.cpp:95/102/109/120), each one formatted,
+# logged and followed by int 0x41 at one of 11,056 assert sites (Tools/find_asserts.py). The assert reporter
+# returning 0 ("do not break") makes every site continue by itself, without output. Tested on Kestrel 2026-11-28
+# (Cooling Springs completed).
+[[patch]]
+name        = "silence_asserts"
+target      = "eboot.elf"
+va          = 0x1b3dd20
+expected    = "554889e5"
+value       = "31c0c390"
+description = "assert reporter: xor eax,eax; ret (no assert output, no debugger break)"
