@@ -1,6 +1,4 @@
 # KNOWN ISSUES
-- **BLOCKER**: the local FPKG is an encrypted PS5 PKG (`\x7FFIH`). Its payload cannot be used without decryption,
-  which this project does not do. A decrypted dump (eboot.bin, sce_module/, sce_sys/, data) is required.
 - Upstream (Kestrel): crash when entering the SSD Speedway portal; Cooling Springs crash fixed on Kestrel main.
 - Upstream (Kestrel): game steps simulation by fixed 1/60 s per frame (SetFrameRate @0x1b4b8c0 in 01.905.000) -> needs patch for correct speed at other frame rates.
 - AnyPS5 build on Windows: Smart App Control and some AV heuristics can block/quarantine relinked test executables (see AnyPS5 docs/dev/BUILD.md).
