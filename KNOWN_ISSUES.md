@@ -55,3 +55,9 @@
   per-draw `std::vector` free 3 %, BufferCache Find/Obtain/HasGpuDirtyBytes 6 %, VertexProgramMemo::Prepare 2.2 %),
   VCRUNTIME memcpy/memset 15.5 %, NVIDIA driver 11 %, ntdll (heap/locks) 10 %, win32u 6 %.
 - Experiment `vertex_fetch = gpu`: WORSE (2026-11-28) — vertex glitches (trees bouncing), texture flicker, heavier stutter in CPU Plaza and GPU Jungle. Reverted to `cpu`.
+- Call-stack profile (`Tools/sample_stacks.ps1` + `Tools/aggregate_stacks.py`) of the hot thread:
+  `PipelineCache::GetGraphicsPrograms` 31.5 % inclusive (shader resource materialization `MaterializeResources`
+  26.5 %, SRT walking), NVIDIA driver 24 %, `CpOpReleaseMem → BeginNext → DrainOcclusionBeforeReuse →
+  MasterSemaphore::Wait` 7 % (CPU waits for the GPU to read occlusion query results → CPU and GPU take turns),
+  texture-cache image destruction 4 %.
+- Experiment: `Tools/play_kestrel.bat` sets `KYTY_OCCLUSION_QUERIES=0` (no GPU queries; every query reports visible).
