@@ -42,6 +42,8 @@ Applied to the Kestrel checkout by `Tools/build_kestrel.ps1` (idempotent `git ap
 | Patch | Change | Status |
 |---|---|---|
 | `0001-skip-guest-int41-debug-break.patch` | the host exception handler skips a guest `int 0x41` (the debugger break the game's assert macro runs after reporting; Windows raises it as an access violation at address `-1`) and logs `[int41] ... skipped` — covers all 11,056 assert sites (`Tools/find_asserts.py`) instead of patching them one by one | **tested 2026-11-28**: no crash, Cooling Springs playable to the beach (522,000 breaks skipped in ~5 min). `build_kestrel.ps1` commits it locally because Kestrel disables its pipeline cache for `-dirty` builds |
+| `0002-materialize-stats.patch` | optional per-draw materialization repeat statistics (`KYTY_MATERIALIZE_STATS=1`) | tested (diagnostic only) |
+| `0003-gpu-thread-performance-core.patch` | GPU command-processor thread: named, priority highest, no power throttling, restricted to performance-core CPU sets (`KYTY_GPU_THREAD_BOOST=0` disables) | built, untested in game |
 
 
 ### AnyPS5 — `Source/anyps5-patches/`

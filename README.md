@@ -64,6 +64,7 @@ AstroHybrid uses for Astro Bot (same studio, same engine). Implemented from GPL 
 | `Source/kestrel/` | Kestrel local config and project patch |
 | `Source/kestrel-patches/` | patches to Kestrel source (int 0x41 skip) |
 | `PATCHES.md` | list of preliminary game/runtime patches with test status |
+| `MULTICORE_PLAN.md` | measured Kestrel bottleneck and the multi-core plan |
 | `PROGRESS.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `DEPENDENCIES.md`, `STORAGE.md` | detailed progress log, measurements and decisions |
 
 ## Building (summary)
