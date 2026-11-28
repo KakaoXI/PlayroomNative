@@ -3,7 +3,8 @@
 Usage: python -I Tools/check_dump.py <dump_dir> [--inventory out.csv]
 
 Checks:
-  * eboot.bin present and is a plain ELF (not a SELF/fSELF container, not encrypted)
+  * eboot.bin present as ELF or PS5 SELF/fSELF
+  * SELF/fSELF validation is deferred to unwrap_self.py
   * sce_sys/param.json title id / content version
   * bundled modules in sce_module/ (ELF vs SELF)
   * optional CSV inventory (path, size) of every file
