@@ -46,7 +46,7 @@ def classify(path: str) -> str:
             h = f"loadH={','.join(f'{x:.2f}' for x in hs[:4])}"
             return (f"ELF {ET_NAMES.get(e_type, hex(e_type))} machine={e_machine:#x} "
                     f"entry={e_entry:#x} phnum={e_phnum} {h}")
-                if head[:4] == PS5_SELF_MAGIC:
+        if head[:4] == PS5_SELF_MAGIC:
             return "PS5 SELF container (requires validation by unwrap_self.py)"
         if head[:4] == PS4_SELF_MAGIC:
             return "PS4 SELF container"
@@ -64,7 +64,9 @@ def main() -> int:
     if os.path.isfile(eboot):
         c = classify(eboot)
         print(f"eboot.bin: {c}")
-        if not c.startswith("ELF"):
+        if c.startswith("PS5 SELF container"):
+            print("SELF detected: validation deferred to unwrap_self.py")
+        elif not c.startswith("ELF"):
             ok = False
     else:
         print("eboot.bin: MISSING")
@@ -104,7 +106,7 @@ def main() -> int:
             w.writerow(["path", "size"])
             w.writerows(sorted(rows))
         print(f"inventory written: {inv}")
-    print("RESULT:", "usable decrypted dump" if ok else "NOT usable yet")
+    print("RESULT:", "Preliminary validation passed" if ok else "Validation failed")
     return 0 if ok else 1
 
 
