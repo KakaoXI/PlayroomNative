@@ -39,3 +39,6 @@ Source/kestrel/kestrel.local.ini
 
 # Local agent instructions (kept on this machine only)
 CLAUDE.md
+
+# Local copy of the HDD data folder (game dump, saves, backups) - never commit
+AstroRecomp/
