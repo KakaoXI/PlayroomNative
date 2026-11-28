@@ -1,106 +1,100 @@
-# PlayroomNative — native Windows port of Astro's Playroom (PPSA01325)
+# PlayroomNative — Astro's Playroom (PPSA01325) on Windows with AnyKyty
 
-Experimental project to run **Astro's Playroom** (PS5, 2020, title ID `PPSA01325`, version `01.905.000`) as a
-standalone Windows application (`AstroPlayroom.exe`) built from the user's **own decrypted dump**.
+Build scripts, game patches and notes to run **Astro's Playroom** (PS5, 2020, title ID `PPSA01325`, version
+`01.905.000`) on Windows from your **own decrypted dump**, using [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty).
 
-> **No game files are in this repository** — no executable, assets, shaders, keys, saves or firmware.
-> You need your own legally obtained dump of the game. Everything here is tooling, patches, build scripts and notes.
-> Not affiliated with Sony Interactive Entertainment or Team ASOBI.
+> **No game files are in this repository**: no executable, assets, shaders, keys, saves or firmware.
+> You need your own legally obtained dump of the game. Not affiliated with Sony Interactive Entertainment or Team ASOBI.
 
-## Status (2026-11-28)
+## What this is (and is not)
 
-| Milestone | Status | Evidence |
-|---|---|---|
-| M0 package identified | done | PS5 debug fPKG (`\x7FFIH`, byte 0x05 = 0x00), SHA-256 in PROGRESS.md |
-| M1 files extracted | done | Packwright (built from source) → 34,384 files, 27.6 GiB |
-| M2–M3 runtime selected and built | done | AnyPS5 relinker + HLE libraries, WinLibs GCC 15.2 |
-| M4–M7 exe loads, boots, first graphics | done | relinked `AstroPlayroom.exe`, opening cinematic rendered via Vulkan |
-| M8–M10 title, menus, CPU Plaza playable | done | DualSense (gyro, touchpad, LED, speaker, haptics) detected; Astro playable in CPU Plaza |
-| M11 first level (Cooling Springs) | **done (Kestrel)** | completed end to end on 2026-11-28 with the int 0x41 skip + `astro_silence_asserts`; saved progress |
-| Performance | **playable (AnyKyty)** | AnyKyty: CPU Plaza ~60 fps with drops to 45–50, GPU Jungle 60 in parts with microstutter; DualSense haptics work; no flicker or audio crackle (user run 2026-11-28). Earlier: AnyPS5 9.6 fps, Kestrel 30–50 fps |
+AnyKyty takes the game's original x86-64 code (`eboot.bin` and its bundled modules) and **relinks** it into a native
+Windows executable, `AstroPlayroom.exe`. The game code runs directly on the CPU (no CPU emulation), but it still
+depends on a **compatibility runtime**: AnyKyty's reimplementations of the PS5 system libraries (kernel, libc, pad,
+audio, save data, …) and the Kyty graphics core, which translates the PS5 GPU command stream to Vulkan.
+So this is **not** a full static recompilation or a source port of the game.
 
-## Current runtime: AnyKyty (2026-11-28)
+This repository adds, on top of an unmodified, pinned AnyKyty checkout:
 
-[AnyKyty](https://github.com/simnJS/AnyPS5) (branch `AnyKyty`, GPL-2.0) is the AnyPS5 relinker and system libraries
-with the Kyty graphics core, split into pipelined threads (command processor, resolve, execute, record). It is the
-hybrid this project planned to build. Pinned at `978fc506c8`; builds on Windows with WinLibs GCC 15.2.0 r7 and LLVM 23.
+- `Source/patches/PPSA01325.toml`: game patches applied while relinking (real-time timestep, physics assert
+  handling), see [PATCHES.md](PATCHES.md);
+- `Tools/`: scripts that build AnyKyty on Windows, convert the dump and start the game, plus small analysis tools.
 
+## Base: AnyKyty
+
+| | |
+|---|---|
+| Repository | <https://github.com/simnJS/AnyPS5> |
+| Branch | `AnyKyty` |
+| Commit used | [`978fc506c877cbf3afcf8c242479e9064ee33e0e`](https://github.com/simnJS/AnyPS5/commit/978fc506c877cbf3afcf8c242479e9064ee33e0e) (2026-11-28) |
+| License | GPL-2.0 |
+| What it combines | the [AnyPS5](https://github.com/boykopovar/AnyPS5) relinker and system libraries, and the Kyty graphics core ([KytyPS5](https://github.com/KytyPS5/KytyPS5)) in pipelined threads |
+
+The AnyKyty source is used **unmodified**. All project-specific changes are game patches applied to the game
+executable during conversion.
+
+## Status (preliminary, 2026-11-28)
+
+Observed by one tester on Windows 11, i7-13700K, RTX 5080, DualSense, 2560×1440 at 144 Hz. These are first
+results from a few sessions, **not a verification of the whole game** and not a benchmark.
+
+| Area | Result |
+|---|---|
+| Boot, menus, saves | work |
+| CPU Plaza | playable, about **45–60 fps**, some stutter |
+| GPU Jungle | **60 fps** in several sections, with some drops and microstutter |
+| Cooling Springs | completed (with an earlier runtime; the save carried over) |
+| DualSense | haptic feedback works; adaptive triggers reported working |
+| Graphics / audio | no black flashes or audio distortion observed |
+| World loading | a freeze of a few seconds when a world loads; on the second entry into GPU Jungle about 2 s |
+
+See [Known issues](#known-issues) below and [CHANGELOG.md](CHANGELOG.md).
+
+## Quick start
+
+Full instructions: [BUILD.md](BUILD.md).
+
+```powershell
+python -m pip install cmake ninja
+powershell -File Tools\build_anykyty.ps1 -Setup -DownloadToolchain   # first time: AnyKyty source + toolchain
+powershell -File Tools\build_anykyty_game.ps1                       # convert your dump -> Output\anykyty\AstroPlayroom.exe
+Tools\play_anykyty.bat                                              # start the game (log: Logs\anykyty_run.log)
 ```
-powershell -File Toolsuild_anykyty.ps1          # AnyKyty relinker, libraries, Kyty GPU core
-powershell -File Toolsuild_anykyty_game.ps1     # Outputnykyty\AstroPlayroom.exe with Source\patches\PPSA01325.toml
-Tools\play_anykyty.bat                            # start (log: Logsnykyty_run.log)
-```
-`Toolsuild_anykyty_game.ps1` reuses the unwrapped/prepared ELF made once by `Toolsuild.ps1`.
-Kestrel was removed locally after AnyKyty was measured better; its scripts and patches stay in the repository for reference.
 
-## Architecture (history)
+## Known issues
 
-Two runtimes were built and measured on the same machine (i7-13700K, RTX 5080, 32 GB, Windows 11):
-
-1. **AnyPS5 path (current `AstroPlayroom.exe`)** — [AnyPS5](https://github.com/boykopovar/AnyPS5) relinks the game's
-   original x86-64 code (`eboot.bin` + bundled modules) into a native Windows PE and runs it against reimplemented PS5
-   system libraries (kernel, libc, pad, audio, save data, AGC graphics → Vulkan). No emulation of the CPU.
-   - Works: boot, menus, CPU Plaza, DualSense features, saves, audio.
-   - Problem: the AGC → Vulkan translator is CPU-bound for this title (~9,000 draws/frame at ~21 µs each, plus
-     cross-queue label waits serialized through the CPU): **~9.6 fps** in CPU Plaza.
-2. **Kestrel (evaluation)** — [Kestrel](https://github.com/Yugendren/Kestrel), a fork of KytyPS5 with Astro's Playroom
-   fixes. Same scene: **39–47 fps** with 24–30 % of frames above 20 ms (first-visit stalls of 2–14 s for
-   pipeline/shader preparation and HDD loads). Kestrel's audio crackles and adaptive triggers do not work.
-
-**Planned direction — hybrid:** keep AnyPS5 for the CPU side (relinked native code, pad/haptics/adaptive triggers,
-audio, saves) and replace only the graphics translation with the Kyty/Kestrel GPU stack — the same architecture
-AstroHybrid uses for Astro Bot (same studio, same engine). Implemented from GPL sources only.
-
-## Known crashes and analysis
-
-| Crash | Cause | Status |
-|---|---|---|
-| Boot: `FATAL ... 'OdxAsyncLoader'` (null read in guest libc) | missing PS5 system fonts; also pressing buttons before the opening while haptics data still loads from a slow HDD | fixed with Noto substitute fonts; don't press buttons before the opening |
-| GPU queue stall `WAIT_REG_MEM_64 ... still waiting` | AnyPS5 host-import budget (12 GB) too small, ~11 GB of guest memory refused | fixed: `APS5_HOST_IMPORT_MIB=15000` |
-| `abort()` entering Cooling Springs: `stencil replacement 0x01 against test value 0x30 (masks 0xf0/0xf0) is unsupported` | AnyPS5 AGC driver gap | fixed: `Source/anyps5-patches/0001` (replace with a value whose masked bits are zero = `VK_STENCIL_OP_ZERO`); AnyPS5 graphics tests pass |
-| Slow motion below 60 fps | game advances a fixed 1/60 s per frame | real-time timestep patch (ported from Kestrel, max dt clamped to 1/30 s) |
-| **`Assertion failed: !pos.IsNan()` (PhysicsRigidBody.cpp:95)** — Cooling Springs entry (Kestrel) / slide (AnyPS5) | Same game code in both runtimes: entity position getter (vcall `[rax+0x70]` in `0x10d9c50`) returns NaN; guard `0x1909770` reports the assert and executes `int 0x41` (debugger break), which both runtimes treat as fatal. The game's own code continues after the break. **Not** caused by the timestep patch (reproduced with it disabled). | **worked around** (Kestrel: runtime int 0x41 skip + silenced assert reporter; level completed). Root cause of the NaN still unknown. History: patch `nan_assert_continue` (`0x19097f0`: `cd 41` → `66 90`) prepared for both runtimes; first Kestrel test was invalid (patch not loaded), retest pending. Root cause of the NaN unknown. |
+- **Freeze when a world loads.** On the first visit the Kyty core compiles the new world's graphics pipelines while
+  the game waits; they are kept in `Output\anykyty\_PipelineCache` when the game is quit normally and prepared
+  before the next start, which shortens later freezes. The rest is the game's own level loading (2–3 s for some
+  levels in the log, e.g. `jetpack_mini_12_main`). Upstream: [simnJS/AnyPS5#33](https://github.com/simnJS/AnyPS5/issues/33).
+- **Frame-rate drops.** The graphics core's execute stage is the limit in busy scenes (CPU Plaza drops to 45–50 fps).
+  Upstream plan: [simnJS/AnyPS5#168](https://github.com/simnJS/AnyPS5/issues/168). A variable-refresh display (G-SYNC)
+  hides most of these drops; `ANYPS5_VBLANK_HZ=30` locks the game to 30 fps if you prefer a steady rate.
+- **Physics NaN asserts.** Some physics bodies in Cooling Springs report NaN positions every frame. The root cause
+  is unknown; the `silence_asserts` patch lets the game continue as its own code does.
+- Only game version `01.905.000` is supported by the patches.
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `Tools/build.ps1` | builds AnyPS5 (pinned), unwraps fSELF, prepares the ELF, applies game patches, relinks to `Output\AstroPlayroom.exe`, assembles `app0` (junctions to the dump) |
-| `Tools/build_anykyty.ps1`, `Tools/build_anykyty_game.ps1`, `Tools/play_anykyty.bat` | build AnyKyty, convert the game with it, start it |
-| `Tools/build_kestrel.ps1` | builds Kestrel with LLVM clang-cl + MSVC, installs the project's Kestrel patches |
-| `Tools/run.ps1`, `Tools/bench.ps1`, `Tools/bench_kestrel.ps1` | test launches, automated benchmark (scripted pad input to reach CPU Plaza, FPS sampling, optional AnyPS5 trace) |
-| `Tools/check_dump.py`, `Tools/pkgscan.py`, `Tools/cnt_meta.py` | read-only dump validator, PKG scanner, plaintext CNT metadata exporter |
-| `Tools/prepare_eboot.py` | makes the text-segment zero tail file-backed (code cave for the timestep patch) |
-| `Tools/disasm.py` | Capstone disassembly of eboot VA ranges |
-| `Tools/find_asserts.py` | lists every assert site (`call reporter; test; je; int 0x41`) with source file/line |
-| `Tools/WindowShot.ps1` | captures only the game window (PrintWindow) |
-| `Source/patches/PPSA01325.toml` | AnyPS5 relinker game patches (timestep, NaN-assert continue) |
-| `Source/anyps5-patches/` | patches to AnyPS5 source |
-| `Source/kestrel/` | Kestrel local config and project patch |
-| `Source/kestrel-patches/` | patches to Kestrel source (int 0x41 skip) |
-| `PATCHES.md` | list of preliminary game/runtime patches with test status |
-| `MULTICORE_PLAN.md` | measured Kestrel bottleneck and the multi-core plan |
-| `PROGRESS.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `DEPENDENCIES.md`, `STORAGE.md` | detailed progress log, measurements and decisions |
-
-## Building (summary)
-
-Requirements: Windows 11 x64, Git, Python 3.11, CMake + Ninja (pip), WinLibs GCC 15.2.0 UCRT (AnyPS5),
-Visual Studio 2022 "Desktop development with C++" + LLVM 23 clang-cl and glslang 16.6.0 (Kestrel).
-
-1. Extract your own fPKG/dump to a folder (e.g. with [Packwright](https://github.com/itsmemac/Packwright)) and set
-   `dumpDir` in `astro.paths.local.json`.
-2. `powershell -File Tools\build.ps1 -DownloadToolchain` (first time), then `Tools\build.ps1 -SkipBuild` to relink.
-3. Put the Noto substitute fonts (see AnyPS5 USAGE) in `Output\anyps5-fonts\`.
-4. `powershell -File Tools\run.ps1 -Name test -KeepRunning`
-
-All downloaded toolchains/binaries were checked against the SHA-256 digests published on GitHub (see PROGRESS.md).
+| `Tools/build_anykyty.ps1` | fetch (pinned) and build AnyKyty with WinLibs GCC + LLVM |
+| `Tools/build_anykyty_game.ps1` | unwrap and prepare the dump's executables, relink with the game patches, assemble `Output\anykyty` |
+| `Tools/play_anykyty.bat`, `Tools/play_anykyty_measure.bat` | start the game; the second one also records AnyKyty's stutter telemetry |
+| `Tools/check_dump.py` | read-only check of a dump folder |
+| `Tools/prepare_eboot.py` | makes the text-segment tail file-backed for the timestep code cave |
+| `Tools/find_asserts.py`, `Tools/disasm.py` | find the game's assert sites; Capstone disassembly of address ranges |
+| `Tools/sample_stacks.ps1`, `Tools/aggregate_stacks.py` | read-only call-stack sampler for a thread of the running game, and its report |
+| `Source/patches/PPSA01325.toml` | game patches |
+| `astro.paths.json` | default settings; put your dump location in `astro.paths.local.json` (git-ignored) |
 
 ## Credits and licenses
 
-- [AnyPS5](https://github.com/boykopovar/AnyPS5) — GPL-2.0-only. Relinker, HLE libraries, AGC driver.
-- [Kestrel](https://github.com/Yugendren/Kestrel) (fork of [KytyPS5](https://github.com/KytyPS5/KytyPS5), based on Kyty, MIT) — GPL-2.0. Timestep patch idea and data for 01.905.000.
-- [Packwright](https://github.com/itsmemac/Packwright) — GPL-3.0, used as an external extraction tool (not distributed).
-- AstroHybrid (Astro Bot port) has no license: consulted for ideas only, no code copied.
-- Noto fonts — SIL Open Font License (not included).
+- [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty) by simnJS and contributors — GPL-2.0.
+- [AnyPS5](https://github.com/boykopovar/AnyPS5) by boykopovar and contributors — GPL-2.0-only. Relinker and system libraries.
+- [KytyPS5](https://github.com/KytyPS5/KytyPS5) / Kyty by InoriRus and contributors — graphics core.
+- Timestep patch data: ported from [Kestrel](https://github.com/Yugendren/Kestrel) by yugendren (GPL-2.0).
+- [Packwright](https://github.com/itsmemac/Packwright) — GPL-3.0, can be used to extract your own package (not distributed).
+- Noto Sans — SIL Open Font License (not included).
 
-This project: GPL-2.0-only (see `LICENSE`).
+Details: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This project: GPL-2.0-only (see [LICENSE](LICENSE)).

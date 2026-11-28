@@ -1,0 +1,97 @@
+# Building and running
+
+Tested on Windows 11 x64 (i7-13700K, RTX 5080). All paths are relative to the repository folder.
+
+## Requirements
+
+- Windows 10/11 x64 and a Vulkan-capable GPU driver.
+- [Git for Windows](https://git-scm.com/download/win), Python 3.11 or newer, and `python -m pip install cmake ninja`.
+  `curl.exe` and `tar.exe` ship with Windows.
+- Toolchain (downloaded by `-DownloadToolchain` into `Tools\toolchains`, SHA-256 verified):
+  [WinLibs](https://github.com/brechtsanders/winlibs_mingw/releases/tag/15.2.0posix-14.0.0-ucrt-r7) GCC 15.2.0 UCRT r7 and
+  [LLVM 21.1.8](https://github.com/llvm/llvm-project/releases/tag/llvmorg-21.1.8), the versions AnyKyty's CI uses.
+  The tested build used LLVM 23.1.6 (`clang+llvm-23.1.6-x86_64-pc-windows-msvc`) placed in `Tools\toolchains\llvm\`;
+  any one LLVM folder there is used.
+- Disk: about 2 GB for the AnyKyty source, 3–5 GB for its build, 4–5 GB for LLVM, under 1 GB for the converted
+  game (the game data stays in your dump folder and is linked, not copied).
+- Your own decrypted dump of Astro's Playroom `PPSA01325` version `01.905.000`: a folder with `eboot.bin`,
+  `sce_module\`, `sce_sys\` and the game data. A package you own can be extracted with
+  [Packwright](https://github.com/itsmemac/Packwright) (built from source).
+
+## 1. Point the scripts at your dump
+
+Create `astro.paths.local.json` (git-ignored) next to `astro.paths.json`:
+
+```json
+{ "dumpDir": "D:/Games/PPSA01325" }
+```
+
+## 2. Build AnyKyty
+
+```powershell
+powershell -File Tools\build_anykyty.ps1 -Setup -DownloadToolchain
+```
+
+- `-Setup` clones AnyKyty (<https://github.com/simnJS/AnyPS5>, branch `AnyKyty`) at the pinned commit
+  `978fc506c877cbf3afcf8c242479e9064ee33e0e` into `References\simnJS_AnyKyty`, with its submodules.
+- The script also downloads the FFmpeg static libraries AnyKyty's build expects
+  (`ffmpeg-mingw-x64.zip` from [KytyPS5/ext-ffmpeg-core](https://github.com/KytyPS5/ext-ffmpeg-core/releases/tag/9ac4cfd195f1),
+  built by that repository's GitHub Actions) and checks its SHA-256 before use.
+- Later builds: `powershell -File Tools\build_anykyty.ps1`. Log: `Logs\anykyty_build.log`.
+
+## 3. Convert the game
+
+```powershell
+powershell -File Tools\build_anykyty_game.ps1
+```
+
+This unwraps `eboot.bin` and the bundled modules into `Build\elf-input` (AnyKyty's `tools\unwrap_self.py` refuses
+encrypted input), prepares the code cave for the timestep patch, relinks with `--windows --registry --to-intel
+--patches Source\patches\PPSA01325.toml`, and assembles `Output\anykyty`:
+
+```
+Output\anykyty\
+  AstroPlayroom.exe
+  libs\            AnyKyty system libraries (*.prx) and the toolchain runtime DLLs
+  app0\            eboot.bin, sce_sys\, sce_module\*.guest.prx; data folders are junctions to your dump
+  anyps5-fonts\    system-font substitutes (see below)
+```
+
+Each game patch is checked against the original bytes; a mismatch (another game version) stops the conversion.
+
+## 4. Fonts
+
+The game opens the console's system font sets and stops at boot without them. Put the Noto Sans substitutes
+(SIL Open Font License, from [notofonts](https://github.com/notofonts/latin-greek-cyrillic/releases)) in
+`Output\anykyty\anyps5-fonts\`: `NotoSans-Light.ttf`, `NotoSans-Regular.ttf`, `NotoSans-Medium.ttf`,
+`NotoSans-Bold.ttf` and their `…Italic.ttf` variants. If a `Tools\fonts\` folder (git-ignored) exists, the conversion
+script copies it there.
+
+## 5. Play
+
+```powershell
+Tools\play_anykyty.bat
+```
+
+- Do not press buttons before the opening cinematic starts (the haptics data is still loading).
+- Quit the game normally: the graphics pipelines compiled during play are saved in `Output\anykyty\_PipelineCache`
+  and prepared before the next start, which shortens the freezes when worlds load.
+- Saves: `Output\anykyty\_sd_mem\`. Back this folder up before rebuilding or deleting `Output`.
+- Options (environment variables, see AnyKyty's [user guide](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/ANYKYTY.md#settings)):
+  `ANYPS5_VBLANK_HZ=30` for a steady 30 fps, `ANYPS5_LANGUAGE` for the console language, F10 for the overlay.
+
+## Measuring stutter
+
+```powershell
+Tools\play_anykyty_measure.bat
+```
+
+writes `Logs\measure_<date>_<time>\` with `run.log`, AnyKyty's flip telemetry (`videoout.jsonl`) and a
+`KYTY_SESSION_LOG`. The `[kyty-frames]` lines in `run.log` summarise long frames; see AnyKyty's
+[stutter guide](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/ANYKYTY.md) for `tools\kyty_pipeline_stalls.py`.
+
+## Updating AnyKyty
+
+Change `$AnyKytyCommit` in `Tools\build_anykyty.ps1`, fetch that commit in `References\simnJS_AnyKyty`
+(`git fetch --depth 1 origin <commit>; git checkout FETCH_HEAD; git submodule update --init --recursive --depth 1`),
+then rebuild (step 2) and convert again (step 3). The dump and the saves are not affected.
