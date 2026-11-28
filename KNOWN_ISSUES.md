@@ -61,3 +61,9 @@
   MasterSemaphore::Wait` 7 % (CPU waits for the GPU to read occlusion query results → CPU and GPU take turns),
   texture-cache image destruction 4 %.
 - Experiment: `Tools/play_kestrel.bat` sets `KYTY_OCCLUSION_QUERIES=0` (no GPU queries; every query reports visible).
+- Occlusion queries off (`Tools/play_kestrel.bat`): the GPU wait disappears from the profile, but the user sees
+  no clear difference in game; GPU load stays ~45–50 %.
+- `KYTY_MATERIALIZE_STATS=1` (patch 0002), CPU Plaza + GPU Jungle: ~2.4 M resource materializations per 5 s
+  (~8,000 per frame at 60 fps); only 0.6–1.5 % repeat the same program's previous user data, and 1–15 % repeat its
+  previous descriptors. A "same as last draw" memo would save almost nothing: the cost must come from making
+  each materialization cheaper or from recording draws on more than one thread.
