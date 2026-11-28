@@ -12,6 +12,7 @@ path = {DUMP}
 fullscreen = off
 width = 1600
 height = 900
+vertex_fetch = gpu
 
 [speed]
 ; Variable-timestep patch off: at ~60 fps the game speed is already correct. (The physics NaN assert

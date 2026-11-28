@@ -44,3 +44,14 @@
 - `Unresolved import stub called: X+4jdIS75P0[AudioIn_v1]` repeats (microphone input not implemented).
 - Report mode always writes the guest log (~100 MB / 10 min); for normal play run without `-Report`.
 - Haptics / adaptive triggers: Kestrel only drives the legacy large/small rumble motors (logged as 0).
+
+## 2026-11-28 Kestrel profile (GPU Jungle / CPU Plaza, speed patch on, pipeline cache on)
+- No more slow motion with `game_speed_patch = on` (real-time timestep).
+- 30–50 fps in GPU Jungle, ~40–50 in CPU Plaza; "explosion" when entering a world drops to ~0 fps for seconds.
+- Bottleneck is **one Kestrel host thread at ~98 % of a core** (graphics command processing); RTX 5080 only ~56 %
+  busy at 157 W of 360 W; guest threads ~20–30 % each.
+- `Tools/sample_thread.ps1` (RIP sampler) + llvm-symbolizer on that thread: flat per-draw cost —
+  kyty 57 % (CompiledSrtPlan::Run 5.4 %, TrackingLock lock/unlock 6.3 %, MaterializeResources 3.2 %,
+  per-draw `std::vector` free 3 %, BufferCache Find/Obtain/HasGpuDirtyBytes 6 %, VertexProgramMemo::Prepare 2.2 %),
+  VCRUNTIME memcpy/memset 15.5 %, NVIDIA driver 11 %, ntdll (heap/locks) 10 %, win32u 6 %.
+- Experiment: `vertex_fetch = gpu` (decode vertex tables in the shader instead of on the CPU).
