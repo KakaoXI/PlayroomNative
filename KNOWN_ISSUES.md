@@ -54,4 +54,4 @@
   kyty 57 % (CompiledSrtPlan::Run 5.4 %, TrackingLock lock/unlock 6.3 %, MaterializeResources 3.2 %,
   per-draw `std::vector` free 3 %, BufferCache Find/Obtain/HasGpuDirtyBytes 6 %, VertexProgramMemo::Prepare 2.2 %),
   VCRUNTIME memcpy/memset 15.5 %, NVIDIA driver 11 %, ntdll (heap/locks) 10 %, win32u 6 %.
-- Experiment: `vertex_fetch = gpu` (decode vertex tables in the shader instead of on the CPU).
+- Experiment `vertex_fetch = gpu`: WORSE (2026-11-28) — vertex glitches (trees bouncing), texture flicker, heavier stutter in CPU Plaza and GPU Jungle. Reverted to `cpu`.
