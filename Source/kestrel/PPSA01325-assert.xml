@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AstroPlayroom project (GPL-2.0). The game's SetPosition guard at 0x1909770 reports
+     "PhysicsRigidBody.cpp:95 !pos.IsNan()" through the assert reporter 0x1b3dd20 and, when that
+     returns non-zero, executes int 0x41 (debugger break) and then continues by itself (jmp 0x19097a3).
+     Emulators treat int 0x41 as fatal; this turns the break into a 2-byte NOP so the game continues
+     exactly as its own code intends when no debugger stops it. The ASSERT line is still logged. -->
+<Patch>
+  <TitleID>
+    <ID>PPSA01325</ID>
+  </TitleID>
+  <Metadata Title="Astro's Playroom"
+            Name="astro_nan_assert_continue"
+            Note="Continue after the physics NaN assert instead of stopping at its debugger break."
+            Author="AstroPlayroom project"
+            PatchVer="1.0"
+            AppVer="01.905.000"
+            AppElf="eboot.bin"
+            ImageBase="0x0">
+    <PatchList>
+      <Line Type="bytes" Address="0x019097f0" Value="6690" Original="cd41"/>
+    </PatchList>
+  </Metadata>
+</Patch>

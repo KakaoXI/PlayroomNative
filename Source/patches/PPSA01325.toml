@@ -1,0 +1,39 @@
+# Astro's Playroom (PPSA01325) 01.905.000 - correct game speed at any frame rate.
+# Ported from Kestrel patches/PPSA01325.xml ("Astro's Playroom - correct speed at any frame rate", author yugendren, GPL-2.0):
+# https://github.com/Yugendren/Kestrel/blob/a46319947550d9351f992ab237f0254596753056/patches/PPSA01325.xml
+# Requires Tools/prepare_eboot.py (text segment tail 0x1f36b00.. made file-backed).
+format = 1
+
+[[patch]]
+name        = "timestep_call"
+target      = "eboot.elf"
+va          = 0x1842e83
+expected    = "e828000000"
+value       = "e8783c6f00"
+description = "Application::Run calls the timestep cave instead of the one-frame function"
+
+[[patch]]
+name        = "timestep_cave"
+target      = "eboot.elf"
+va          = 0x1f36b00
+expected    = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+value       = "57e82af3ffff5f488b0d6aa77e0048890563a77e004829c80f8692c390ffb98d2000004839c8480f42c1b9358200004839c8480f47c14889054ba77e00c4e1fb2ac0c5fb5e05d60c0a00c5fb5ac0c5fa11052aa77e00e955c390ff"
+description = "cave: dt = clamp(now - last, 1/120 s, 1/30 s) (max lowered from Kestrel 1/10 s: physics NaN assert at 10 fps) from sceKernelGetProcessTime"
+
+[[patch]]
+name        = "timestep_getter"
+target      = "eboot.elf"
+va          = 0x1b4b930
+expected    = "c5fb1005b8bf4800c5fb5e053859bd00c3"
+value       = "c5fa5a054859bd00c3cccccccccccccccc"
+description = "1/fps getter returns (double)dt"
+
+# Physics NaN assert (PhysicsRigidBody.cpp:95 !pos.IsNan()) in SetPosition guard 0x1909770: the game
+# itself continues after its debugger break (jmp 0x19097a3); emulators treat int 0x41 as fatal.
+[[patch]]
+name        = "nan_assert_continue"
+target      = "eboot.elf"
+va          = 0x19097f0
+expected    = "cd41"
+value       = "6690"
+description = "int 0x41 debugger break after physics NaN assert -> 2-byte NOP (game continues by design)"

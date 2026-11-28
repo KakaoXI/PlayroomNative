@@ -1,0 +1,41 @@
+# Never commit game data, proprietary binaries, keys or dumps
+*.pkg
+*.self
+*.sprx
+*.prx
+*.elf
+*.zar
+eboot.bin
+sce_sys/
+sce_module/
+app0/
+**/Dumps/
+**/Extracted/
+
+# Local configuration (machine-specific paths)
+astro.paths.local.json
+
+# Third-party clones and generated content
+References/
+Dependencies/
+Tools/toolchains/
+Build/
+Cache/
+Logs/
+Output/
+Tests/out/
+*.exe
+*.dll
+*.pdb
+*.obj
+*.o
+*.a
+*.lib
+__pycache__/
+*.pyc
+
+# Rendered locally from Source/kestrel/kestrel.local.ini.template
+Source/kestrel/kestrel.local.ini
+
+# Local agent instructions (kept on this machine only)
+CLAUDE.md

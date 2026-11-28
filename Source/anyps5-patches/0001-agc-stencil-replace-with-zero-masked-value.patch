@@ -1,0 +1,12 @@
+diff --git a/core/libs/prx/libSceAgcDriver/Graphics/src/State.cpp b/core/libs/prx/libSceAgcDriver/Graphics/src/State.cpp
+index fa9faef..9ef5254 100644
+--- a/core/libs/prx/libSceAgcDriver/Graphics/src/State.cpp
++++ b/core/libs/prx/libSceAgcDriver/Graphics/src/State.cpp
+@@ -434,6 +434,7 @@ VkStencilOpState stencilFace(std::uint32_t compare, std::uint32_t ops, std::uint
+                 }
+                 const auto value = op == 2 ? 0xffu : op == 3 ? test : opValue;
+                 if (((reference ^ value) & fixed & face.writeMask) != 0) {
++                    if ((value & face.writeMask) == 0u) return VK_STENCIL_OP_ZERO;
+                     const auto compared = test & face.compareMask;
+                     const bool passKnown = compare == 2 || (compare == 3 && compared == face.compareMask) || (compare == 6 && compared == 0u);
+                     const bool failKnown = compare == 5 || (compare == 1 && compared == 0u) || (compare == 4 && compared == face.compareMask);

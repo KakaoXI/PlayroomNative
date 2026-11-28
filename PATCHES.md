@@ -1,0 +1,53 @@
+# Preliminary patches — Astro's Playroom (PPSA01325) 01.905.000
+
+All patches target **game version 01.905.000** only and are verified against the original bytes before they are
+applied (a mismatch stops the build). They contain no game code beyond the few bytes they replace.
+Status legend: **tested** = verified in game by a user run; **untested** = applied but not yet verified in game.
+
+## Game patches
+
+### AnyPS5 relinker — `Source/patches/PPSA01325.toml`
+Applied by `Tools/build.ps1` during relinking (`relinker --patches`). Requires `Tools/prepare_eboot.py`.
+
+| Name | Address | Change | Purpose | Status |
+|---|---|---|---|---|
+| `timestep_call` | `0x1842e83` | `e828000000` → `e8783c6f00` | `Application::Run` calls the timestep code cave instead of the one-frame function | tested (no slow motion below 60 fps) |
+| `timestep_cave` | `0x1f36b00` | zero tail → cave (96 bytes) | `dt = clamp(now - last, 1/120 s, 1/30 s)` from `sceKernelGetProcessTime` | tested |
+| `timestep_getter` | `0x1b4b930` | `c5fb1005…` → `c5fa5a05…` | 1/fps getter returns `(double)dt` | tested |
+| `nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | continue after the physics NaN assert's debugger break, as the game's own code does | untested |
+
+Timestep patch: ported from [Kestrel](https://github.com/Yugendren/Kestrel) `patches/PPSA01325.xml`
+("correct speed at any frame rate", author yugendren, GPL-2.0); maximum step lowered from 1/10 s to 1/30 s.
+Below 30 fps the game slows down slightly instead of taking very large physics steps.
+
+### Kestrel — `Source/kestrel/PPSA01325-assert.xml`
+Installed into Kestrel's `patches/PPSA01325.xml` by `Tools/build_kestrel.ps1` and enabled with
+`--patch astro_nan_assert_continue` (Kestrel's `--game-patch` expects JSON cheats, not XML).
+
+| Name | Address | Change | Status |
+|---|---|---|---|
+| `astro_nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | untested (first test did not load the patch) |
+
+Background: the SetPosition guard at `0x1909770` checks the position for NaN, reports
+`PhysicsRigidBody.cpp:95 !pos.IsNan()` through `0x1b3dd20`, then executes `int 0x41` (debugger break) and jumps back
+to continue. Both runtimes treat `int 0x41` as fatal. The NaN itself comes from an entity position getter
+(virtual call `[rax+0x70]` in `0x10d9c50`); its root cause is still unknown, so this patch is a workaround.
+
+## Runtime patches
+
+### AnyPS5 — `Source/anyps5-patches/`
+Applied to the pinned AnyPS5 checkout by `Tools/build.ps1` (idempotent `git apply`).
+
+| Patch | Change | Status |
+|---|---|---|
+| `0001-agc-stencil-replace-with-zero-masked-value.patch` | AGC stencil "replace" by a value whose masked bits are all zero becomes `VK_STENCIL_OP_ZERO` (was: abort `stencil replacement 0x01 against test value 0x30 (masks 0xf0/0xf0) is unsupported` entering Cooling Springs) | tested (AnyPS5 `agc_driver_graphics_tests` pass; Cooling Springs reached) |
+
+## Runtime settings (not patches)
+
+| Setting | Why | Status |
+|---|---|---|
+| `APS5_HOST_IMPORT_MIB=15000` | default 12 GB host-import budget refuses ~11 GB of guest memory → GPU queue stall | tested |
+| Noto fonts in `Output\anyps5-fonts\` | game needs PS5 system font sets; without them it crashes at boot | tested |
+| `APS5_DRAW_PIPELINE=1`, `APS5_PIPELINED_DRAWS=32`, `APS5_PIPELINE_DISPATCH=1`, `APS5_BATCH_CAP=32` | AnyPS5 performance options | small, unproven gain |
+
+This file is updated after every test run.

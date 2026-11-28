@@ -1,0 +1,17 @@
+# KNOWN ISSUES
+- **BLOCKER**: the local FPKG is an encrypted PS5 PKG (`\x7FFIH`). Its payload cannot be used without decryption,
+  which this project does not do. A decrypted dump (eboot.bin, sce_module/, sce_sys/, data) is required.
+- Upstream (Kestrel): crash when entering the SSD Speedway portal; Cooling Springs crash fixed on Kestrel main.
+- Upstream (Kestrel): game steps simulation by fixed 1/60 s per frame (SetFrameRate @0x1b4b8c0 in 01.905.000) -> needs patch for correct speed at other frame rates.
+- AnyPS5 build on Windows: Smart App Control and some AV heuristics can block/quarantine relinked test executables (see AnyPS5 docs/dev/BUILD.md).
+- RESOLVED 2026-11-28: OdxAsyncLoader crash (null read in guest libc.prx+0x13a6e) caused by missing system fonts -> Noto substitutes in Output\anyps5-fonts.
+- RESOLVED 2026-11-28: GPU stall `WAIT_REG_MEM_64 ... still waiting` after ~80 s: host import budget (12158 MiB) refused ~11 GB -> run with APS5_HOST_IMPORT_MIB=15000.
+- OPEN: black window after the `opening` level loads (~60 s with warm shader cache). No crash/stall in log.
+- OPEN: CJK and Mono font sets still missing (file=(none)).
+- FIXED 2026-11-28 (local AnyPS5 patch 0001): abort entering Cooling Springs (`spring_mini_05`): "stencil replacement 0x01 against test value 0x30 (masks 0xf0/0xf0) is unsupported". Replace by a value whose masked bits are zero is now VK_STENCIL_OP_ZERO. AnyPS5 agc_driver_graphics_tests pass.
+- WORKS 2026-11-28: real-time timestep patch (no slow motion below 60 fps), verified by user in CPU Plaza.
+- OPEN: ~10-18 fps in CPU Plaza; game renders 3840x2160; ANYPS5_VIDEO_OUT_MAX_WIDTH/HEIGHT=1920/1080 did not change the guest resolution.
+- OPEN 2026-11-28: intermittent boot crash `FATAL ... 'OdxAsyncLoader'` (null read, guest libc.prx+0x13a6e). Seen with fonts missing (run1) AND with fonts present when Cross was pressed every 4 s during boot (b0_cur). Haptics data load (data/prein/haptics) takes 5-21 s from the USB HDD. Workaround: don't press buttons until the opening has loaded; bench.ps1 waits for `LoadLevelResources: opening`.
+- BLOCKED 2026-11-28: Kestrel build needs the MSVC x64 toolset; VS 2022 Community here has only ARM/ARM64 MSVC libs and no vcvars64.bat. User is installing "Desktop development with C++" + "C++ Clang tools for Windows" via Visual Studio Installer.
+- 2026-11-28: physics NaN assert (PhysicsRigidBody.cpp:95, guard 0x1909770) is NOT caused by the timestep patch (still crashes with it disabled in Kestrel). The game's own code continues after the assert's `int 0x41` debugger break; both runtimes treat int 0x41 as fatal. Patch `nan_assert_continue` (0x19097f0 cd41 -> 6690) added for AnyPS5 (TOML) and Kestrel (Source/kestrel/PPSA01325-assert.xml). Root cause of the NaN (entity position getter, vcall [rax+0x70] in 0x10d9c50) still unknown.
+- 2026-11-28 correction: Kestrel CPU Plaza = 39-47 fps with 24-30 % frames > 20 ms (not a steady 60).

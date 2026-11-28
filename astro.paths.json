@@ -1,0 +1,10 @@
+{
+  "_comment": "Default paths. Override any key in astro.paths.local.json (git-ignored) on this machine.",
+  "hddRoot": "E:/AstroRecomp",
+  "originalPkg": "E:/AstroRecomp/Original/IP9100-PPSA01325_00-PREINMASTER00000.pkg",
+  "dumpDir": "E:/AstroRecomp/Dumps/PPSA01325",
+  "extractedDir": "E:/AstroRecomp/Extracted",
+  "saveDir": "%LOCALAPPDATA%/AstroPlayroom/saves",
+  "titleId": "PPSA01325",
+  "expectedAppVer": "01.905.000"
+}

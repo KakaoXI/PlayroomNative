@@ -1,0 +1,24 @@
+; Kestrel local config for the AstroPlayroom project (not part of Kestrel upstream).
+; Tools\build_kestrel.ps1 renders this template into References\Yugendren_Kestrel\kestrel.local.ini,
+; replacing {ROOT} with the repository folder and {DUMP} with dumpDir from astro.paths(.local).json.
+[launcher]
+preset = astro-high-unlocked
+emulator = {ROOT}\Build\kestrel\install\kyty_emulator.exe
+
+[game]
+path = {DUMP}
+
+[video]
+fullscreen = off
+width = 1600
+height = 900
+
+[speed]
+; Variable-timestep patch off: at ~60 fps the game speed is already correct. (The physics NaN assert
+; was reproduced with it off, so it is not the cause; see KNOWN_ISSUES.md.)
+game_speed_patch = off
+frame_cap = 0
+
+[debug]
+frame_time_log = {ROOT}\Logs\kestrel_frametimes.txt
+extra_args = --patch astro_nan_assert_continue
