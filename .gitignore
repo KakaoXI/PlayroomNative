@@ -1,4 +1,4 @@
-# Never commit game data, proprietary binaries, keys or dumps
+# --- Game data and proprietary binaries: never commit ---
 *.pkg
 *.self
 *.sprx
@@ -11,18 +11,25 @@ sce_module/
 app0/
 **/Dumps/
 **/Extracted/
+AstroRecomp/
 
-# Local configuration (machine-specific paths)
-astro.paths.local.json
+# --- Runtime output: converted executable, saves, caches, reports ---
+Output/
+_sd_mem/
+_SaveData/
+_PipelineCache/
+shader_cache/
+anyps5-report.json
+*.jsonl
 
-# Third-party clones and generated content
-References/
-Dependencies/
-Tools/toolchains/
+# --- Build trees, third-party clones, toolchains, logs ---
 Build/
 Cache/
 Logs/
-Output/
+References/
+Dependencies/
+Tools/toolchains/
+Tools/fonts/
 Tests/out/
 *.exe
 *.dll
@@ -34,11 +41,15 @@ Tests/out/
 __pycache__/
 *.pyc
 
-# Rendered locally from Source/kestrel/kestrel.local.ini.template
-Source/kestrel/kestrel.local.ini
+# --- Machine-specific configuration and secrets ---
+astro.paths.local.json
+.env
+*.env
+*.key
+*.pem
+*.pfx
+credentials*.json
 
-# Local agent instructions (kept on this machine only)
+# --- Local agent instructions (kept on this machine only) ---
 CLAUDE.md
-
-# Local copy of the HDD data folder (game dump, saves, backups) - never commit
-AstroRecomp/
+.claude/

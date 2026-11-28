@@ -1,5 +1,8 @@
-# Astro's Playroom (PPSA01325) 01.905.000 - correct game speed at any frame rate.
-# Ported from Kestrel patches/PPSA01325.xml ("Astro's Playroom - correct speed at any frame rate", author yugendren, GPL-2.0):
+# Astro's Playroom (PPSA01325) 01.905.000 - game patches applied by the relinker (relinker --patches).
+# Every entry is checked against the expected original bytes; a mismatch stops the conversion.
+#
+# timestep_*: correct game speed at any frame rate. Ported from the patch "Astro's Playroom - correct speed at any
+# frame rate" by yugendren (Kestrel, GPL-2.0), patches/PPSA01325.xml at commit a46319947550d9351f992ab237f0254596753056:
 # https://github.com/Yugendren/Kestrel/blob/a46319947550d9351f992ab237f0254596753056/patches/PPSA01325.xml
 # Requires Tools/prepare_eboot.py (text segment tail 0x1f36b00.. made file-backed).
 format = 1
@@ -18,7 +21,7 @@ target      = "eboot.elf"
 va          = 0x1f36b00
 expected    = "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
 value       = "57e82af3ffff5f488b0d6aa77e0048890563a77e004829c80f8692c390ffb98d2000004839c8480f42c1b9358200004839c8480f47c14889054ba77e00c4e1fb2ac0c5fb5e05d60c0a00c5fb5ac0c5fa11052aa77e00e955c390ff"
-description = "cave: dt = clamp(now - last, 1/120 s, 1/30 s) (max lowered from Kestrel 1/10 s: physics NaN assert at 10 fps) from sceKernelGetProcessTime"
+description = "cave: dt = clamp(now - last, 1/120 s, 1/30 s) from sceKernelGetProcessTime (upper bound lowered from 1/10 s to keep physics steps small)"
 
 [[patch]]
 name        = "timestep_getter"
@@ -29,7 +32,8 @@ value       = "c5fa5a054859bd00c3cccccccccccccccc"
 description = "1/fps getter returns (double)dt"
 
 # Physics NaN assert (PhysicsRigidBody.cpp:95 !pos.IsNan()) in SetPosition guard 0x1909770: the game
-# itself continues after its debugger break (jmp 0x19097a3); emulators treat int 0x41 as fatal.
+# itself continues after its debugger break (jmp 0x19097a3); the runtime treats int 0x41 as fatal. Superseded by
+# silence_asserts below (kept: harmless, and it covers this site if silence_asserts is removed).
 [[patch]]
 name        = "nan_assert_continue"
 target      = "eboot.elf"
@@ -40,8 +44,8 @@ description = "int 0x41 debugger break after physics NaN assert -> 2-byte NOP (g
 
 # Cooling Springs reports ~1,700 NaN asserts per second (PhysicsRigidBody.cpp:95/102/109/120), each one formatted,
 # logged and followed by int 0x41 at one of 11,056 assert sites (Tools/find_asserts.py). The assert reporter
-# returning 0 ("do not break") makes every site continue by itself, without output. Tested on Kestrel 2026-11-28
-# (Cooling Springs completed).
+# returning 0 ("do not break") makes every site continue by itself, without output. Tested with AnyKyty 2026-11-28
+# (Cooling Springs save, CPU Plaza, GPU Jungle).
 [[patch]]
 name        = "silence_asserts"
 target      = "eboot.elf"

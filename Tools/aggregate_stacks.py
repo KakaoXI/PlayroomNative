@@ -1,8 +1,8 @@
 """Aggregate call stacks from Tools/sample_stacks.ps1 into self and inclusive per-function percentages.
 
-Usage: python Tools/aggregate_stacks.py Logs/stacks.txt --exe Build/kestrel/install/kyty_emulator.exe
+Usage: python Tools/aggregate_stacks.py Logs/stacks.txt --exe <module with debug info> [--image-base 0x140000000]
        [--symbolizer path/to/llvm-symbolizer.exe] [--top 40] [--focus FUNC]
-Frames of the given exe are symbolized with llvm-symbolizer (needs the PDB next to the build);
+Frames of the given module are symbolized with llvm-symbolizer (needs its debug information);
 other modules are reported by module name. --focus prints the callers of FUNC.
 """
 import argparse

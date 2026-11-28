@@ -1,8 +1,8 @@
 """Prepare the unwrapped eboot.elf (a build copy; the dump is never touched) for game patches.
 
-Extends the first PT_LOAD (text) so its file bytes reach the next page boundary. Kestrel's
-PPSA01325 timestep patch places a code cave in that zero tail (0x1f36b00..0x1f38000), and the
-AnyPS5 relinker only patches bytes that are file-backed. The tail bytes are already zero in the
+Extends the first PT_LOAD (text) so its file bytes reach the next page boundary. The PPSA01325
+timestep patch (Source/patches/PPSA01325.toml) places a code cave in that zero tail
+(0x1f36b00..0x1f38000), and the relinker only patches bytes that are file-backed. The tail bytes are already zero in the
 file and the next segment starts at that boundary, so only p_filesz/p_memsz change.
 
 Usage: python -I Tools/prepare_eboot.py <eboot.elf>

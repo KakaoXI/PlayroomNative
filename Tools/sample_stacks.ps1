@@ -6,7 +6,7 @@
 .EXAMPLE
   powershell -File Tools\sample_stacks.ps1 -Samples 2000 -Out Logs\stacks.txt
 #>
-param([string]$ProcessName = 'kyty_emulator', [int]$ThreadId = 0, [int]$Samples = 2000, [int]$IntervalMs = 2,
+param([string]$ProcessName = 'AstroPlayroom', [int]$ThreadId = 0, [int]$Samples = 2000, [int]$IntervalMs = 2,
       [int]$Depth = 40, [string]$Out = 'Logs\stacks.txt')
 
 Add-Type -TypeDefinition @'
