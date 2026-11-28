@@ -46,8 +46,8 @@ def classify(path: str) -> str:
             h = f"loadH={','.join(f'{x:.2f}' for x in hs[:4])}"
             return (f"ELF {ET_NAMES.get(e_type, hex(e_type))} machine={e_machine:#x} "
                     f"entry={e_entry:#x} phnum={e_phnum} {h}")
-        if head[:4] == PS5_SELF_MAGIC:
-            return "PS5 SELF container (needs to be a decrypted ELF; see AnyPS5 tools/unwrap_self.py for fSELF)"
+                if head[:4] == PS5_SELF_MAGIC:
+            return "PS5 SELF container (requires validation by unwrap_self.py)"
         if head[:4] == PS4_SELF_MAGIC:
             return "PS4 SELF container"
         return f"unknown magic {head[:4].hex()}"
