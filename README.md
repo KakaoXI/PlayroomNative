@@ -16,7 +16,7 @@ standalone Windows application (`AstroPlayroom.exe`) built from the user's **own
 | M2–M3 runtime selected and built | done | AnyPS5 relinker + HLE libraries, WinLibs GCC 15.2 |
 | M4–M7 exe loads, boots, first graphics | done | relinked `AstroPlayroom.exe`, opening cinematic rendered via Vulkan |
 | M8–M10 title, menus, CPU Plaza playable | done | DualSense (gyro, touchpad, LED, speaker, haptics) detected; Astro playable in CPU Plaza |
-| M11 first level (Cooling Springs) | **partial** | reachable with AnyPS5; crash on entry with Kestrel (see Known crashes) |
+| M11 first level (Cooling Springs) | **done (Kestrel)** | completed end to end on 2026-11-28 with the int 0x41 skip + `astro_silence_asserts`; saved progress |
 | Performance | **not acceptable yet** | AnyPS5: ~9.6 fps in CPU Plaza; Kestrel: 39–47 fps with stutter |
 
 ## Architecture
@@ -45,7 +45,7 @@ AstroHybrid uses for Astro Bot (same studio, same engine). Implemented from GPL 
 | GPU queue stall `WAIT_REG_MEM_64 ... still waiting` | AnyPS5 host-import budget (12 GB) too small, ~11 GB of guest memory refused | fixed: `APS5_HOST_IMPORT_MIB=15000` |
 | `abort()` entering Cooling Springs: `stencil replacement 0x01 against test value 0x30 (masks 0xf0/0xf0) is unsupported` | AnyPS5 AGC driver gap | fixed: `Source/anyps5-patches/0001` (replace with a value whose masked bits are zero = `VK_STENCIL_OP_ZERO`); AnyPS5 graphics tests pass |
 | Slow motion below 60 fps | game advances a fixed 1/60 s per frame | real-time timestep patch (ported from Kestrel, max dt clamped to 1/30 s) |
-| **`Assertion failed: !pos.IsNan()` (PhysicsRigidBody.cpp:95)** — Cooling Springs entry (Kestrel) / slide (AnyPS5) | Same game code in both runtimes: entity position getter (vcall `[rax+0x70]` in `0x10d9c50`) returns NaN; guard `0x1909770` reports the assert and executes `int 0x41` (debugger break), which both runtimes treat as fatal. The game's own code continues after the break. **Not** caused by the timestep patch (reproduced with it disabled). | **open** — patch `nan_assert_continue` (`0x19097f0`: `cd 41` → `66 90`) prepared for both runtimes; first Kestrel test was invalid (patch not loaded), retest pending. Root cause of the NaN unknown. |
+| **`Assertion failed: !pos.IsNan()` (PhysicsRigidBody.cpp:95)** — Cooling Springs entry (Kestrel) / slide (AnyPS5) | Same game code in both runtimes: entity position getter (vcall `[rax+0x70]` in `0x10d9c50`) returns NaN; guard `0x1909770` reports the assert and executes `int 0x41` (debugger break), which both runtimes treat as fatal. The game's own code continues after the break. **Not** caused by the timestep patch (reproduced with it disabled). | **worked around** (Kestrel: runtime int 0x41 skip + silenced assert reporter; level completed). Root cause of the NaN still unknown. History: patch `nan_assert_continue` (`0x19097f0`: `cd 41` → `66 90`) prepared for both runtimes; first Kestrel test was invalid (patch not loaded), retest pending. Root cause of the NaN unknown. |
 
 ## Repository layout
 

@@ -26,7 +26,7 @@ Installed into Kestrel's `patches/PPSA01325.xml` by `Tools/build_kestrel.ps1` an
 
 | Name | Address | Change | Status |
 |---|---|---|---|
-| `astro_silence_asserts` | `0x1b3dd20` | `55 48 89 e5` → `31 c0 c3 90` | assert reporter returns 0 at once: no formatting/log output, no break (Cooling Springs reports ~1,700 NaN asserts/s) | untested |
+| `astro_silence_asserts` | `0x1b3dd20` | `55 48 89 e5` → `31 c0 c3 90` | assert reporter returns 0 at once: no formatting/log output, no break (Cooling Springs reports ~1,700 NaN asserts/s) | **tested 2026-11-28**: 0 asserts / 0 breaks in a 600 s run; Cooling Springs completed |
 | `astro_nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | tested 2026-11-28: applied, `!pos.IsNan()` (line 95) passed, but the next guard `!rot.IsNan()` (line 120, `int 0x41` at `0x19099b8`) crashed ~60 s after entering Cooling Springs → superseded by the Kestrel runtime patch below |
 
 Background: the SetPosition guard at `0x1909770` checks the position for NaN, reports

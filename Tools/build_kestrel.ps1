@@ -29,9 +29,9 @@ $env:PATH = "$ClangBin;$CMakeBin;$env:PATH"
 
 # Apply the project's Kestrel source patches (idempotent: skipped when already applied).
 foreach ($p in Get-ChildItem "$Root\Source\kestrel-patches\*.patch" -ErrorAction SilentlyContinue | Sort-Object Name) {
-    & git -C $Src apply --reverse --check $p.FullName 2>$null
+    & git -C $Src apply --reverse --check --ignore-whitespace $p.FullName 2>$null
     if ($LASTEXITCODE -eq 0) { "patch already applied: $($p.Name)"; continue }
-    & git -C $Src apply $p.FullName
+    & git -C $Src apply --ignore-whitespace $p.FullName
     if ($LASTEXITCODE -ne 0) { throw "Kestrel patch failed: $($p.Name)" }
     # Commit locally: Kestrel disables its Vulkan pipeline cache for "-dirty" builds, which causes long
     # shader/pipeline stalls on every launch. The commit stays in the local clone (never pushed).

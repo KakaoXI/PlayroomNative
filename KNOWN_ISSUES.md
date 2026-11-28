@@ -33,3 +33,14 @@
 - Frame times: 55.1 fps average over 296 s; 30–110 s after loading many frames are exactly 33 ms (the game drops to
   the next vblank when it misses 16.7 ms = camera microstutter); steady 60 fps from 165 s on.
 - Still open: black flashes (no log evidence yet), audio crackle (no underrun messages logged), no adaptive triggers.
+
+## 2026-11-28 Kestrel run 3 (report-20261128-202027, + astro_silence_asserts) — Cooling Springs completed
+- 0 asserts and 0 int 0x41 breaks logged; level finished and saved.
+- Still built "-dirty" (pipeline cache off) in this run: 56.5 fps average over 599 s, 51 frames > 100 ms, 12 > 500 ms
+  (worst 3.4 s); stalls cluster where new effects appear (ice breaking, water, glass) = first-time pipeline creation.
+  The rebuild after this run is clean (`e098ed9`), so the cache is used from the next launch.
+- Long black screen after finishing the level: loading back to CPU Plaza from the HDD plus pipeline creation.
+- CPU Plaza: 45–50 fps with audio crackle. Many frames are exactly 33 ms (missed vblank → microstutter).
+- `Unresolved import stub called: X+4jdIS75P0[AudioIn_v1]` repeats (microphone input not implemented).
+- Report mode always writes the guest log (~100 MB / 10 min); for normal play run without `-Report`.
+- Haptics / adaptive triggers: Kestrel only drives the legacy large/small rumble motors (logged as 0).
