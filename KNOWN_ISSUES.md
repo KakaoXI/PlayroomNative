@@ -23,3 +23,13 @@
   entering Cooling Springs (1.8 s + 1.7 s + several 70–170 ms): new shaders/pipelines (85 PS, 60 VS compiled this run)
   plus level streaming.
 - Adaptive triggers / haptics: not implemented in Kestrel (planned via AnyPS5 in the hybrid).
+
+## 2026-11-28 Kestrel run 2 (report-20261128-200954, int 0x41 skip)
+- No crash: Cooling Springs loaded and playable (beach reached). 522,000 assert breaks skipped in ~5 min, mostly
+  PhysicsRigidBody.cpp:95/102/109/120 (`!pos.IsNan()`, `!rot.IsNan()`): a set of bodies stays NaN every frame. Root cause
+  of the NaN still unknown; it costs a formatted log write plus a host exception per assert (guest log 106 MB).
+- `Vulkan pipeline cache: disabled (dirty build)`: the locally patched Kestrel source made the build "-dirty", so every
+  pipeline was rebuilt → 7.4 s freeze right after the world loaded, 1–2 s stalls. Fixed by committing the patch locally.
+- Frame times: 55.1 fps average over 296 s; 30–110 s after loading many frames are exactly 33 ms (the game drops to
+  the next vblank when it misses 16.7 ms = camera microstutter); steady 60 fps from 165 s on.
+- Still open: black flashes (no log evidence yet), audio crackle (no underrun messages logged), no adaptive triggers.

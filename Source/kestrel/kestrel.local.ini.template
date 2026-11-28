@@ -21,4 +21,4 @@ frame_cap = 0
 
 [debug]
 frame_time_log = {ROOT}\Logs\kestrel_frametimes.txt
-extra_args = --patch astro_nan_assert_continue
+extra_args = --patch astro_nan_assert_continue --patch astro_silence_asserts

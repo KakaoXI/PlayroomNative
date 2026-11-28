@@ -20,4 +20,19 @@
       <Line Type="bytes" Address="0x019097f0" Value="6690" Original="cd41"/>
     </PatchList>
   </Metadata>
+  <!-- In Cooling Springs some physics bodies report NaN position/rotation every frame (~1,700 asserts/s,
+       each one formatted, written to the log and raised as a host exception). Making the reporter return 0
+       ("do not break") right away removes that cost; every assert site then continues by itself. -->
+  <Metadata Title="Astro's Playroom"
+            Name="astro_silence_asserts"
+            Note="Assert reporter returns 0 immediately: no assert output, no debugger break."
+            Author="AstroPlayroom project"
+            PatchVer="1.0"
+            AppVer="01.905.000"
+            AppElf="eboot.bin"
+            ImageBase="0x0">
+    <PatchList>
+      <Line Type="bytes" Address="0x01b3dd20" Value="31c0c390" Original="554889e5"/>
+    </PatchList>
+  </Metadata>
 </Patch>

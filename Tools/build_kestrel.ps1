@@ -33,7 +33,10 @@ foreach ($p in Get-ChildItem "$Root\Source\kestrel-patches\*.patch" -ErrorAction
     if ($LASTEXITCODE -eq 0) { "patch already applied: $($p.Name)"; continue }
     & git -C $Src apply $p.FullName
     if ($LASTEXITCODE -ne 0) { throw "Kestrel patch failed: $($p.Name)" }
-    "patch applied: $($p.Name)"
+    # Commit locally: Kestrel disables its Vulkan pipeline cache for "-dirty" builds, which causes long
+    # shader/pipeline stalls on every launch. The commit stays in the local clone (never pushed).
+    & git -C $Src -c user.name=PlayroomNative -c user.email=build@localhost commit -qam "PlayroomNative: $($p.BaseName)"
+    "patch applied and committed locally: $($p.Name)"
 }
 
 $log = "$Root\Logs\kestrel_build.log"
@@ -51,9 +54,12 @@ cmake --install $B --prefix "$B\install" *>> $log
 # Add the project's PPSA01325 patches to Kestrel's installed patch file (Kestrel's --game-patch expects JSON cheats).
 $pf = "$B\install\patches\PPSA01325.xml"
 $own = Get-Content "$Root\Source\kestrel\PPSA01325-assert.xml" -Raw
-$block = [regex]::Match($own, '(?s)<Metadata .*?</Metadata>').Value
 $cur = Get-Content $pf -Raw
-if ($cur -notmatch 'astro_nan_assert_continue') { Set-Content $pf ($cur -replace '</Patch>', "  $block`n</Patch>") -Encoding UTF8; 'project patch added to Kestrel patches' }
+foreach ($m in [regex]::Matches($own, '(?s)<Metadata .*?</Metadata>')) {
+    $name = [regex]::Match($m.Value, 'Name="([^"]+)"').Groups[1].Value
+    if ($cur -notmatch [regex]::Escape("Name=`"$name`"")) { $cur = $cur -replace '</Patch>', "  $($m.Value)`n</Patch>"; "project patch added to Kestrel patches: $name" }
+}
+Set-Content $pf $cur -Encoding UTF8
 $Cfg = Get-Content "$Root\astro.paths.json" -Raw | ConvertFrom-Json
 if (Test-Path "$Root\astro.paths.local.json") {
     $local = Get-Content "$Root\astro.paths.local.json" -Raw | ConvertFrom-Json

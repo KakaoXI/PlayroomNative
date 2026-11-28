@@ -26,6 +26,7 @@ Installed into Kestrel's `patches/PPSA01325.xml` by `Tools/build_kestrel.ps1` an
 
 | Name | Address | Change | Status |
 |---|---|---|---|
+| `astro_silence_asserts` | `0x1b3dd20` | `55 48 89 e5` → `31 c0 c3 90` | assert reporter returns 0 at once: no formatting/log output, no break (Cooling Springs reports ~1,700 NaN asserts/s) | untested |
 | `astro_nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | tested 2026-11-28: applied, `!pos.IsNan()` (line 95) passed, but the next guard `!rot.IsNan()` (line 120, `int 0x41` at `0x19099b8`) crashed ~60 s after entering Cooling Springs → superseded by the Kestrel runtime patch below |
 
 Background: the SetPosition guard at `0x1909770` checks the position for NaN, reports
@@ -40,7 +41,7 @@ Applied to the Kestrel checkout by `Tools/build_kestrel.ps1` (idempotent `git ap
 
 | Patch | Change | Status |
 |---|---|---|
-| `0001-skip-guest-int41-debug-break.patch` | the host exception handler skips a guest `int 0x41` (the debugger break the game's assert macro runs after reporting; Windows raises it as an access violation at address `-1`) and logs `[int41] ... skipped` — covers all 11,056 assert sites (`Tools/find_asserts.py`) instead of patching them one by one | built, untested in game |
+| `0001-skip-guest-int41-debug-break.patch` | the host exception handler skips a guest `int 0x41` (the debugger break the game's assert macro runs after reporting; Windows raises it as an access violation at address `-1`) and logs `[int41] ... skipped` — covers all 11,056 assert sites (`Tools/find_asserts.py`) instead of patching them one by one | **tested 2026-11-28**: no crash, Cooling Springs playable to the beach (522,000 breaks skipped in ~5 min). `build_kestrel.ps1` commits it locally because Kestrel disables its pipeline cache for `-dirty` builds |
 
 
 ### AnyPS5 — `Source/anyps5-patches/`
