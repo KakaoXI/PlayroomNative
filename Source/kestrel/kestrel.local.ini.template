@@ -16,7 +16,7 @@ height = 900
 [speed]
 ; Variable-timestep patch off: at ~60 fps the game speed is already correct. (The physics NaN assert
 ; was reproduced with it off, so it is not the cause; see KNOWN_ISSUES.md.)
-game_speed_patch = off
+game_speed_patch = on
 frame_cap = 0
 
 [debug]
