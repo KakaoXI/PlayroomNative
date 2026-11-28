@@ -14,6 +14,7 @@ Applied by `Tools/build.ps1` during relinking (`relinker --patches`). Requires `
 | `timestep_call` | `0x1842e83` | `e828000000` → `e8783c6f00` | `Application::Run` calls the timestep code cave instead of the one-frame function | tested (no slow motion below 60 fps) |
 | `timestep_cave` | `0x1f36b00` | zero tail → cave (96 bytes) | `dt = clamp(now - last, 1/120 s, 1/30 s)` from `sceKernelGetProcessTime` | tested |
 | `timestep_getter` | `0x1b4b930` | `c5fb1005…` → `c5fa5a05…` | 1/fps getter returns `(double)dt` | tested |
+| `silence_asserts` | `0x1b3dd20` | `55 48 89 e5` → `31 c0 c3 90` | assert reporter returns 0: no assert output, no debugger break at any of the 11,056 sites | tested with AnyKyty 2026-11-28 (Cooling Springs save, CPU Plaza, GPU Jungle) |
 | `nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | continue after the physics NaN assert's debugger break, as the game's own code does | works for this one site (see Kestrel result); the game has 11,056 assert sites, so a runtime-wide fix is preferred |
 
 Timestep patch: ported from [Kestrel](https://github.com/Yugendren/Kestrel) `patches/PPSA01325.xml`

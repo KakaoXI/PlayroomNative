@@ -67,3 +67,13 @@
   (~8,000 per frame at 60 fps); only 0.6–1.5 % repeat the same program's previous user data, and 1–15 % repeat its
   previous descriptors. A "same as last draw" memo would save almost nothing: the cost must come from making
   each materialization cheaper or from recording draws on more than one thread.
+
+## 2026-11-28 AnyKyty first run (Outputnykyty, all 5 game patches)
+- "Very playable": CPU Plaza ~60 fps with drops to 45–50 and some stutter; GPU Jungle 60 fps in parts, microstutter in
+  others. DualSense haptics work (`AudioOut2: controller speaker and vibration ports play on ... DualSense`).
+  No black flashes and no audio crackle.
+- Freeze of a few seconds when a world loads (CPU Plaza → GPU Jungle): `Pipeline notice: shown, state waiting
+  (... 1 game threads waiting)` for up to 20 s = pipelines compiled on first visit. They are stored in
+  `Outputnykyty\_PipelineCache` when the game is quit normally and precompiled at the next start
+  (`KYTY_STARTUP_WAIT_SECONDS`). Upstream issue simnJS/AnyPS5#33.
+- Remaining drops: AnyKyty's execute stage is its limit on GPU-driven games (upstream "architecture v2", #168).

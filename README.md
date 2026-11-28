@@ -17,9 +17,23 @@ standalone Windows application (`AstroPlayroom.exe`) built from the user's **own
 | M4–M7 exe loads, boots, first graphics | done | relinked `AstroPlayroom.exe`, opening cinematic rendered via Vulkan |
 | M8–M10 title, menus, CPU Plaza playable | done | DualSense (gyro, touchpad, LED, speaker, haptics) detected; Astro playable in CPU Plaza |
 | M11 first level (Cooling Springs) | **done (Kestrel)** | completed end to end on 2026-11-28 with the int 0x41 skip + `astro_silence_asserts`; saved progress |
-| Performance | **not acceptable yet** | AnyPS5: ~9.6 fps in CPU Plaza; Kestrel: 39–47 fps with stutter |
+| Performance | **playable (AnyKyty)** | AnyKyty: CPU Plaza ~60 fps with drops to 45–50, GPU Jungle 60 in parts with microstutter; DualSense haptics work; no flicker or audio crackle (user run 2026-11-28). Earlier: AnyPS5 9.6 fps, Kestrel 30–50 fps |
 
-## Architecture
+## Current runtime: AnyKyty (2026-11-28)
+
+[AnyKyty](https://github.com/simnJS/AnyPS5) (branch `AnyKyty`, GPL-2.0) is the AnyPS5 relinker and system libraries
+with the Kyty graphics core, split into pipelined threads (command processor, resolve, execute, record). It is the
+hybrid this project planned to build. Pinned at `978fc506c8`; builds on Windows with WinLibs GCC 15.2.0 r7 and LLVM 23.
+
+```
+powershell -File Toolsuild_anykyty.ps1          # AnyKyty relinker, libraries, Kyty GPU core
+powershell -File Toolsuild_anykyty_game.ps1     # Outputnykyty\AstroPlayroom.exe with Source\patches\PPSA01325.toml
+Tools\play_anykyty.bat                            # start (log: Logsnykyty_run.log)
+```
+`Toolsuild_anykyty_game.ps1` reuses the unwrapped/prepared ELF made once by `Toolsuild.ps1`.
+Kestrel was removed locally after AnyKyty was measured better; its scripts and patches stay in the repository for reference.
+
+## Architecture (history)
 
 Two runtimes were built and measured on the same machine (i7-13700K, RTX 5080, 32 GB, Windows 11):
 
@@ -52,6 +66,7 @@ AstroHybrid uses for Astro Bot (same studio, same engine). Implemented from GPL 
 | Path | Content |
 |---|---|
 | `Tools/build.ps1` | builds AnyPS5 (pinned), unwraps fSELF, prepares the ELF, applies game patches, relinks to `Output\AstroPlayroom.exe`, assembles `app0` (junctions to the dump) |
+| `Tools/build_anykyty.ps1`, `Tools/build_anykyty_game.ps1`, `Tools/play_anykyty.bat` | build AnyKyty, convert the game with it, start it |
 | `Tools/build_kestrel.ps1` | builds Kestrel with LLVM clang-cl + MSVC, installs the project's Kestrel patches |
 | `Tools/run.ps1`, `Tools/bench.ps1`, `Tools/bench_kestrel.ps1` | test launches, automated benchmark (scripted pad input to reach CPU Plaza, FPS sampling, optional AnyPS5 trace) |
 | `Tools/check_dump.py`, `Tools/pkgscan.py`, `Tools/cnt_meta.py` | read-only dump validator, PKG scanner, plaintext CNT metadata exporter |
