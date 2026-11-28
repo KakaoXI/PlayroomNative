@@ -27,6 +27,15 @@ $ClangBin = if ($Llvm) { "$($Llvm.FullName)\bin" } elseif ($env:VCINSTALLDIR -an
 $env:PATH = "$ClangBin;$CMakeBin;$env:PATH"
 "clang-cl: " + ((& clang-cl --version) | Select-Object -First 1)
 
+# Apply the project's Kestrel source patches (idempotent: skipped when already applied).
+foreach ($p in Get-ChildItem "$Root\Source\kestrel-patches\*.patch" -ErrorAction SilentlyContinue | Sort-Object Name) {
+    & git -C $Src apply --reverse --check $p.FullName 2>$null
+    if ($LASTEXITCODE -eq 0) { "patch already applied: $($p.Name)"; continue }
+    & git -C $Src apply $p.FullName
+    if ($LASTEXITCODE -ne 0) { throw "Kestrel patch failed: $($p.Name)" }
+    "patch applied: $($p.Name)"
+}
+
 $log = "$Root\Logs\kestrel_build.log"
 "== configure $(Get-Date)" | Out-File $log -Encoding utf8
 cmake -S $Src -B $B -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang-cl -DCMAKE_CXX_COMPILER=clang-cl `

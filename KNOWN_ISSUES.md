@@ -13,3 +13,13 @@
 - BLOCKED 2026-11-28: Kestrel build needs the MSVC x64 toolset; VS 2022 Community here has only ARM/ARM64 MSVC libs and no vcvars64.bat. User is installing "Desktop development with C++" + "C++ Clang tools for Windows" via Visual Studio Installer.
 - 2026-11-28: physics NaN assert (PhysicsRigidBody.cpp:95, guard 0x1909770) is NOT caused by the timestep patch (still crashes with it disabled in Kestrel). The game's own code continues after the assert's `int 0x41` debugger break; both runtimes treat int 0x41 as fatal. Patch `nan_assert_continue` (0x19097f0 cd41 -> 6690) added for AnyPS5 (TOML) and Kestrel (Source/kestrel/PPSA01325-assert.xml). Root cause of the NaN (entity position getter, vcall [rax+0x70] in 0x10d9c50) still unknown.
 - 2026-11-28 correction: Kestrel CPU Plaza = 39-47 fps with 24-30 % frames > 20 ms (not a steady 60).
+
+## 2026-11-28 Kestrel run (report-20261128-195742)
+- `astro_nan_assert_continue` applied; `!pos.IsNan()` (PhysicsRigidBody.cpp:95) was continued, then `!rot.IsNan()`
+  (PhysicsRigidBody.cpp:120, `int 0x41` at `0x19099b8`, caller again `0x10d9c50`) crashed. The whole transform of one
+  entity is NaN (`0xffc00000` = x86 default NaN, i.e. computed by an invalid operation such as 0/0, not garbage memory).
+  The crash point varies, which fits a load-timing race (data streamed from a slow HDD arriving later than on a PS5 SSD).
+- Frame times: 57.6 fps average over 264 s, 0.5 % of frames > 33 ms; stalls at boot/intro (3.2 s), 118 s (0.4 s) and
+  entering Cooling Springs (1.8 s + 1.7 s + several 70–170 ms): new shaders/pipelines (85 PS, 60 VS compiled this run)
+  plus level streaming.
+- Adaptive triggers / haptics: not implemented in Kestrel (planned via AnyPS5 in the hybrid).

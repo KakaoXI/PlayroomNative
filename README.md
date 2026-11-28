@@ -57,10 +57,12 @@ AstroHybrid uses for Astro Bot (same studio, same engine). Implemented from GPL 
 | `Tools/check_dump.py`, `Tools/pkgscan.py`, `Tools/cnt_meta.py` | read-only dump validator, PKG scanner, plaintext CNT metadata exporter |
 | `Tools/prepare_eboot.py` | makes the text-segment zero tail file-backed (code cave for the timestep patch) |
 | `Tools/disasm.py` | Capstone disassembly of eboot VA ranges |
+| `Tools/find_asserts.py` | lists every assert site (`call reporter; test; je; int 0x41`) with source file/line |
 | `Tools/WindowShot.ps1` | captures only the game window (PrintWindow) |
 | `Source/patches/PPSA01325.toml` | AnyPS5 relinker game patches (timestep, NaN-assert continue) |
 | `Source/anyps5-patches/` | patches to AnyPS5 source |
 | `Source/kestrel/` | Kestrel local config and project patch |
+| `Source/kestrel-patches/` | patches to Kestrel source (int 0x41 skip) |
 | `PATCHES.md` | list of preliminary game/runtime patches with test status |
 | `PROGRESS.md`, `KNOWN_ISSUES.md`, `ROADMAP.md`, `DEPENDENCIES.md`, `STORAGE.md` | detailed progress log, measurements and decisions |
 

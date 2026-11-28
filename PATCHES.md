@@ -14,7 +14,7 @@ Applied by `Tools/build.ps1` during relinking (`relinker --patches`). Requires `
 | `timestep_call` | `0x1842e83` | `e828000000` → `e8783c6f00` | `Application::Run` calls the timestep code cave instead of the one-frame function | tested (no slow motion below 60 fps) |
 | `timestep_cave` | `0x1f36b00` | zero tail → cave (96 bytes) | `dt = clamp(now - last, 1/120 s, 1/30 s)` from `sceKernelGetProcessTime` | tested |
 | `timestep_getter` | `0x1b4b930` | `c5fb1005…` → `c5fa5a05…` | 1/fps getter returns `(double)dt` | tested |
-| `nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | continue after the physics NaN assert's debugger break, as the game's own code does | untested |
+| `nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | continue after the physics NaN assert's debugger break, as the game's own code does | works for this one site (see Kestrel result); the game has 11,056 assert sites, so a runtime-wide fix is preferred |
 
 Timestep patch: ported from [Kestrel](https://github.com/Yugendren/Kestrel) `patches/PPSA01325.xml`
 ("correct speed at any frame rate", author yugendren, GPL-2.0); maximum step lowered from 1/10 s to 1/30 s.
@@ -26,7 +26,7 @@ Installed into Kestrel's `patches/PPSA01325.xml` by `Tools/build_kestrel.ps1` an
 
 | Name | Address | Change | Status |
 |---|---|---|---|
-| `astro_nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | untested (first test did not load the patch) |
+| `astro_nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | tested 2026-11-28: applied, `!pos.IsNan()` (line 95) passed, but the next guard `!rot.IsNan()` (line 120, `int 0x41` at `0x19099b8`) crashed ~60 s after entering Cooling Springs → superseded by the Kestrel runtime patch below |
 
 Background: the SetPosition guard at `0x1909770` checks the position for NaN, reports
 `PhysicsRigidBody.cpp:95 !pos.IsNan()` through `0x1b3dd20`, then executes `int 0x41` (debugger break) and jumps back
@@ -34,6 +34,14 @@ to continue. Both runtimes treat `int 0x41` as fatal. The NaN itself comes from 
 (virtual call `[rax+0x70]` in `0x10d9c50`); its root cause is still unknown, so this patch is a workaround.
 
 ## Runtime patches
+
+### Kestrel — `Source/kestrel-patches/`
+Applied to the Kestrel checkout by `Tools/build_kestrel.ps1` (idempotent `git apply`).
+
+| Patch | Change | Status |
+|---|---|---|
+| `0001-skip-guest-int41-debug-break.patch` | the host exception handler skips a guest `int 0x41` (the debugger break the game's assert macro runs after reporting; Windows raises it as an access violation at address `-1`) and logs `[int41] ... skipped` — covers all 11,056 assert sites (`Tools/find_asserts.py`) instead of patching them one by one | built, untested in game |
+
 
 ### AnyPS5 — `Source/anyps5-patches/`
 Applied to the pinned AnyPS5 checkout by `Tools/build.ps1` (idempotent `git apply`).
