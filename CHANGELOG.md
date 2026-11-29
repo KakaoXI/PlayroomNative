@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-11-29 — v0.1.2 withdrawn
+
+- The AnyKyty read patch of v0.1.2 was withdrawn after crashes at start (heap corruption). The project is back
+  to the v0.1.1 state: AnyKyty unmodified. `v0.1.1-preview` is the recommended release.
+
 ## v0.1.2-preview — 2026-11-29
 
 - **Faster world loading (first step)**: AnyKyty patch `Source/anykyty-patches/0001-apr-reuse-host-handles-positional-reads.patch`
