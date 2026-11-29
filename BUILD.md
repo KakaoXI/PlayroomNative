@@ -80,6 +80,27 @@ Tools\play_anykyty.bat
 - Options (environment variables, see AnyKyty's [user guide](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/ANYKYTY.md#settings)):
   `ANYPS5_VBLANK_HZ=30` for a steady 30 fps, `ANYPS5_LANGUAGE` for the console language, F10 for the overlay.
 
+## Keyboard and mouse
+
+`Source/input/anyps5-input.PPSA01325.ini` is copied beside the executable and gives PC-style controls
+(format: AnyKyty [input mapping](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/INPUT_MAPPING.md)).
+Press the **middle mouse button** (or F7) once after the game starts to capture the mouse as the camera; press it
+again to free the cursor. F1 reloads the profile while the game runs.
+
+| Action | Keys |
+|---|---|
+| Move | W A S D |
+| Camera | mouse (after middle button / F7), numpad 8 4 2 6 |
+| Cross (jump) | Space, Enter |
+| Square (punch) | left mouse button, J |
+| Circle | Left Shift, C |
+| Triangle | F, I |
+| R2 / L2 | right mouse button / R |
+| R1 / L1 | E / Q |
+| Options | Escape |
+| Touchpad | Tab (right half), Backspace (left half) |
+| Fullscreen / overlay | F11 / F10 |
+
 ## Measuring stutter
 
 ```powershell

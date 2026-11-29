@@ -56,6 +56,9 @@ Get-ChildItem $Dump -Directory | Where-Object { $_.Name -notin 'sce_sys', 'sce_m
 }
 Get-ChildItem $Dump -File | Where-Object { $_.Name -ne 'eboot.bin' -and $_.Length -lt 64MB } | ForEach-Object { Copy-Item $_.FullName "$App0\" -Force }
 
+# Keyboard and mouse profile (PC-style controls); AnyKyty reads it from beside the executable.
+Copy-Item "$Root\Source\input\anyps5-input.PPSA01325.ini" "$Out\" -Force
+
 # The game opens the console's system font sets; without them it stops at boot. Noto Sans (SIL OFL) substitutes
 # go in Output\anykyty\anyps5-fonts (see BUILD.md); Tools\fonts is used as a source when it exists.
 if ((Test-Path "$Root\Tools\fonts") -and -not (Test-Path "$Out\anyps5-fonts")) { Copy-Item "$Root\Tools\fonts" "$Out\anyps5-fonts" -Recurse }

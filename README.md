@@ -86,6 +86,8 @@ Tools\play_anykyty.bat                                              # start the 
 | `Tools/find_asserts.py`, `Tools/disasm.py` | find the game's assert sites; Capstone disassembly of address ranges |
 | `Tools/sample_stacks.ps1`, `Tools/aggregate_stacks.py` | read-only call-stack sampler for a thread of the running game, and its report |
 | `Source/patches/PPSA01325.toml` | game patches |
+| `Source/input/anyps5-input.PPSA01325.ini` | PC-style keyboard and mouse profile (see BUILD.md) |
+| `Tools/bench_anykyty.ps1`, `Tools/bench_report.py` | benchmark without a controller (scripted pad, camera panning, flip telemetry) |
 | `astro.paths.json` | default settings; put your dump location in `astro.paths.local.json` (git-ignored) |
 
 ## Credits and licenses
