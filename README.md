@@ -1,24 +1,107 @@
 # PlayroomNative — Astro's Playroom (PPSA01325) on Windows with AnyKyty
 
-Build scripts, game patches and notes to run **Astro's Playroom** (PS5, 2020, title ID `PPSA01325`, version
-`01.905.000`) on Windows from your **own decrypted dump**, using [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty).
+An unofficial Windows port of **Astro's Playroom** (PS5, 2020, title ID `PPSA01325`, version `01.905.000`), built on
+your PC from your **own decrypted dump** with [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty). It comes with
+a settings launcher, PC keyboard and mouse controls and DualSense support.
 
-> **No game files are in this repository**: no executable, assets, shaders, keys, saves or firmware.
-> You need your own legally obtained dump of the game. Not affiliated with Sony Interactive Entertainment or Team ASOBI.
+> **No game files are in this repository or in its releases**: no executable of the game, assets, shaders, keys,
+> saves or firmware. You need your own legally obtained, decrypted dump of the game: a folder with `eboot.bin`,
+> `sce_sys\` and the game data. Not affiliated with or endorsed by Sony Interactive Entertainment or Team ASOBI.
+
+## How to play
+
+### 1. Release package (recommended)
+
+1. Download **`PlayroomNative-<version>-Windows-x64.zip`** from the
+   [latest release](https://github.com/KakaoXI/PlayroomNative/releases/latest) and unzip it anywhere.
+2. Start **`PlayroomNative.exe`**, choose the folder of your dump and press **Convert**. It takes under a minute: the
+   dump is only read, and its data folders are linked, not copied.
+3. Press **Play**.
+
+Nothing else has to be installed: no Python, compiler or extra download. Windows 10/11 x64 and a graphics card with
+Vulkan 1.3 are needed.
+
+### 2. RecompLauncher
+
+The package includes a [`recomplauncher.json`](Source/package/recomplauncher.json), so
+[RecompLauncher](https://recomplauncher.com) can install it from the releases, ask for your dump, convert it, show the
+settings on the game's page and keep it up to date. The game is not listed in RecompLauncher yet.
+
+### 3. From source
+
+Double-click **`install.bat`** (or run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`). It checks
+Git and Python and installs only what is missing, asking first. Then it:
+
+- finds and checks your dump;
+- builds AnyKyty from the pinned commit and downloads the fonts (every download is checked by SHA-256 or a pinned
+  commit);
+- converts the game;
+- builds `PlayroomNative.exe` and creates a desktop shortcut.
+
+The first install takes 10–30 minutes and about 15 GB. Details and the manual steps: [BUILD.md](BUILD.md).
+
+## What the release package contains
+
+| In the zip | What it is |
+|---|---|
+| `PlayroomNative.exe` | the launcher: settings window, Convert, Play (also `--prepare` / `--play` for RecompLauncher and scripts) |
+| `recomplauncher.json` | how RecompLauncher sets the game up, starts it and shows its settings |
+| `runtime\relinker.exe`, `runtime\libs\` | AnyKyty built unmodified from the commit in `SOURCE.txt`: the relinker and the PS5 system libraries with the Kyty graphics core (GPL-2.0), plus the MinGW runtime DLLs |
+| `runtime\patches\`, `runtime\input\` | the game patches ([PATCHES.md](PATCHES.md)) and the keyboard/mouse profile |
+| `runtime\fonts\` | Noto Sans substitutes for the console's system fonts (SIL OFL 1.1) |
+| `licenses\`, `SOURCE.txt`, `LICENSE`, `THIRD_PARTY_NOTICES.md` | license texts of every component, and where the exact source of each binary is |
+| `README.txt` | short instructions |
+
+Converting creates `Output\anykyty\` beside the launcher: `AstroPlayroom.exe` made from your dump, the libraries,
+and `app0\` with links to your dump's data. Saves are in `Output\anykyty\_sd_mem`, logs in `Logs\`. Nothing is
+written into the dump.
+
+### How releases are made
+
+Every release package is built by GitHub Actions ([`release.yml`](.github/workflows/release.yml)) from the tagged
+source, on GitHub's servers, not on a personal PC. The run's summary shows the zip's SHA-256. A new release starts as
+a draft, is tested, and only then published; RecompLauncher only offers published releases. The packaging script
+refuses a zip that contains game files or folder names of the machine that built it.
+
+## The launcher
+
+`PlayroomNative.exe` keeps its settings in `PlayroomNative.settings.json` beside it, a JSON file you can also edit:
+
+| Group | Settings |
+|---|---|
+| Game | dump folder, Convert / Update |
+| Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscaling (FSR 1, CMAA2, sharpening), HDR, stretch |
+| Controls | mouse camera speed, touchpad swipe with the mouse, vibration strength |
+| Advanced | game language, performance overlay, shader-compiling mode, GPU, frame-time recording |
+
+Buttons: **Play**, **Saves**, **Logs**. Command line and every option: [BUILD.md](BUILD.md#launcher-playroomnativeexe).
+
+## Controls
+
+- **DualSense / controllers**: work directly (DualSense haptics included).
+- **Keyboard and mouse** (PC style):
+  - WASD to move, Space to jump, left mouse button to punch.
+  - Press the **middle mouse button** (or F7) to use the mouse as the camera.
+  - With the cursor free, hold the left mouse button and drag to swipe the touchpad.
+  - F11 for fullscreen, F10 for the performance overlay.
+  - Full table: [BUILD.md](BUILD.md#keyboard-and-mouse).
 
 ## What this is (and is not)
 
 AnyKyty takes the game's original x86-64 code (`eboot.bin` and its bundled modules) and **relinks** it into a native
-Windows executable, `AstroPlayroom.exe`. The game code runs directly on the CPU (no CPU emulation), but it still
+Windows executable, `AstroPlayroom.exe`. The game code runs directly on the CPU, with no CPU emulation. It still
 depends on a **compatibility runtime**: AnyKyty's reimplementations of the PS5 system libraries (kernel, libc, pad,
-audio, save data, …) and the Kyty graphics core, which translates the PS5 GPU command stream to Vulkan.
-So this is **not** a full static recompilation or a source port of the game.
+audio, save data, …) and the Kyty graphics core, which translates the PS5 GPU command stream to Vulkan. So this is
+**not** a source port or a full static recompilation of the game.
 
-This repository adds, on top of a pinned AnyKyty checkout:
+On top of a pinned AnyKyty, this project adds:
 
-- `Source/patches/PPSA01325.toml`: game patches applied while relinking (real-time timestep, physics assert
-  handling), see [PATCHES.md](PATCHES.md);
-- `Tools/`: scripts that build AnyKyty on Windows, convert the dump and start the game, plus small analysis tools.
+- **Game patches** applied while relinking ([PATCHES.md](PATCHES.md)): a real-time timestep and physics assert
+  handling.
+- **The launcher**, including a conversion without Python: a C# port of AnyKyty's `unwrap_self.py`, checked byte for
+  byte against the original.
+- **The release package** and its RecompLauncher manifest.
+- **Build, install and analysis scripts.**
 
 ## Base: AnyKyty
 
@@ -26,105 +109,87 @@ This repository adds, on top of a pinned AnyKyty checkout:
 |---|---|
 | Repository | <https://github.com/simnJS/AnyPS5> |
 | Branch | `AnyKyty` |
-| Commit used | [`2b1505e40844cffa9227dfed2f42317069fa1ee6`](https://github.com/simnJS/AnyPS5/commit/2b1505e40844cffa9227dfed2f42317069fa1ee6) (2026-11-29; earlier releases used `978fc506c8`, 2026-11-28) |
+| Commit used | [`2b1505e40844cffa9227dfed2f42317069fa1ee6`](https://github.com/simnJS/AnyPS5/commit/2b1505e40844cffa9227dfed2f42317069fa1ee6) (2026-11-29; releases before v0.1.3 used `978fc506c8`) |
 | License | GPL-2.0 |
 | What it combines | the [AnyPS5](https://github.com/boykopovar/AnyPS5) relinker and system libraries, and the Kyty graphics core ([KytyPS5](https://github.com/KytyPS5/KytyPS5)) in pipelined threads |
 
-The AnyKyty source is used unmodified (`Tools/build_anykyty.ps1` can apply project patches from
-`Source/anykyty-patches/`; there are none at present). All project-specific changes are game patches applied to the
-game executable during conversion.
+The AnyKyty source is used unmodified. The build only maps source paths to relative ones (`-ffile-prefix-map`) so the
+binaries carry no build-machine folder names. `Tools/build_anykyty.ps1` can apply project patches from
+`Source/anykyty-patches/`; there are none at present.
 
-## Status (preliminary, 2026-11-28)
+## Status (preliminary)
 
-Observed by one tester on Windows 11, i7-13700K, RTX 5080, DualSense, 2560×1440 at 144 Hz. These are first
-results from a few sessions, **not a verification of the whole game** and not a benchmark.
+Observed by one tester on Windows 11, i7-13700K, RTX 5080, DualSense, 2560×1440 at 144 Hz. These are results from a
+few sessions, **not a verification of the whole game** and not a benchmark.
 
 | Area | Result |
 |---|---|
 | Boot, menus, saves | work |
-| CPU Plaza | playable, about **45–60 fps**, some stutter |
-| GPU Jungle | **60 fps** in several sections, with some drops and microstutter |
+| CPU Plaza | playable, mostly 55–60 fps, some stutter |
+| Measured run (2026-11-29, CPU Plaza and five worlds, about 3 minutes) | no crash; median 60 fps, 86 % of 30-frame windows at 55 fps or more |
+| GPU Jungle | 60 fps in several sections, with some drops and microstutter |
 | Cooling Springs | completed (with an earlier runtime; the save carried over) |
 | DualSense | haptic feedback works; adaptive triggers not yet verified |
+| Keyboard and mouse | playable; mouse camera tuned in v0.1.3 |
 | Graphics / audio | no black flashes or audio distortion observed |
-| World loading | a freeze of a few seconds when a world loads; on the second entry into GPU Jungle about 2 s |
-
-See [Known issues](#known-issues) below and [CHANGELOG.md](CHANGELOG.md).
-
-## Quick start
-
-**Easiest: the release package.** Download `PlayroomNative-<version>-Windows-x64.zip` from the
-[latest release](https://github.com/KakaoXI/PlayroomNative/releases/latest) and unzip it. It contains no game files;
-nothing else needs to be installed. Start `PlayroomNative.exe`, choose the folder of your dump, then press **Convert**
-(under a minute: the dump is only read and its data folders are linked, not copied), then **Play**.
-
-**From source**:
-
-Double-click **`install.bat`** (or run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`). It checks
-Git and Python (offering to install them with winget), finds your dump, builds AnyKyty, downloads the font
-substitutes, converts the game, builds the settings launcher `PlayroomNative.exe` and creates a desktop shortcut to it. Every download is checked against a pinned SHA-256
-digest or commit. A first install takes 10–30 minutes and about 15 GB of disk space. Details: [BUILD.md](BUILD.md).
-
-The same steps by hand:
-
-```powershell
-python -m pip install cmake ninja
-powershell -File Tools\build_anykyty.ps1 -Setup -DownloadToolchain   # first time: AnyKyty source + toolchain
-powershell -File Tools\build_anykyty_game.ps1                       # convert your dump -> Output\anykyty\AstroPlayroom.exe
-Tools\play_anykyty.bat                                              # start the game (log: Logs\anykyty_run.log)
-```
+| World loading | a freeze of 1–3 s when a world loads |
+| Release package and launcher's Play button | conversion tested from a clean folder; starting the game from the package not yet tested by a tester |
 
 ## Known issues
 
-- **Freeze when a world loads.** On the first visit the Kyty core compiles the new world's graphics pipelines while
-  the game waits; they are kept in `Output\anykyty\_PipelineCache` when the game is quit normally and prepared
-  before the next start, which shortens later freezes. The rest is the game's own level loading (2–3 s for some
-  levels in the log, e.g. `jetpack_mini_12_main`). Upstream: [simnJS/AnyPS5#33](https://github.com/simnJS/AnyPS5/issues/33).
-- **World loading is disk-bound.** Profile of entering GPU Jungle (2026-11-29, `Tools/sample_load.ps1`): the game
-  reads about 5.5 GiB in ~9 s through about 108,000 reads of ~53 KiB each, ~650 MB/s, while the CPU is mostly
-  idle. An NVMe drive reaches several GB/s only with large or parallel reads. AnyKyty's Windows `pread`
-  executes the game's batch reads (PS5 APR API) one at a time. A first patch (v0.1.2) cut the reads from 108,288 to
-  24,235 but was withdrawn after crashes at start; a safer approach is being investigated.
-- **Frame-rate drops.** The graphics core's execute stage is the limit in busy scenes (CPU Plaza drops to 45–50 fps).
-  Upstream plan: [simnJS/AnyPS5#168](https://github.com/simnJS/AnyPS5/issues/168). A variable-refresh display (G-SYNC)
-  hides most of these drops; `ANYPS5_VBLANK_HZ=30` locks the game to 30 fps if you prefer a steady rate.
-- **Physics NaN asserts.** Some physics bodies in Cooling Springs report NaN positions every frame. The root cause
-  is unknown; the `silence_asserts` patch lets the game continue as its own code does.
+- **Freeze when a world loads.** On the first visit, the Kyty core compiles the new world's graphics pipelines while
+  the game waits.
+  - Quit the game from its menu: the pipelines are then kept in `Output\anykyty\_PipelineCache` and prepared before
+    the next start, which shortens later freezes.
+  - The rest is the game's own level loading: 1–3 s in the log.
+  - Upstream issue: [simnJS/AnyPS5#33](https://github.com/simnJS/AnyPS5/issues/33).
+- **World loading is disk-bound.** Entering GPU Jungle reads about 5.5 GiB in about 108,000 small reads, and AnyKyty
+  runs them one at a time.
+  - A first read patch (v0.1.2) cut the number of reads by four, but was withdrawn after crashes at start.
+  - A safer version, with no helper threads, is ready but not yet tested in game.
+- **Frame-rate drops.** The graphics core's execute stage is the limit in busy scenes
+  ([simnJS/AnyPS5#168](https://github.com/simnJS/AnyPS5/issues/168)). A variable-refresh display (G-SYNC) hides most
+  drops; the launcher's 30 FPS limit gives the steadiest play.
+- **Physics NaN asserts** in Cooling Springs. The root cause is unknown; the `silence_asserts` patch lets the game
+  continue as its own code does.
 - Only game version `01.905.000` is supported by the patches.
 
 ## Roadmap
 
-The goal is a complete, polished unofficial PC port, not only a technical demonstration. In order:
+The goal is a complete, polished unofficial PC port, not only a technical demonstration.
 
-1. **Stability and native performance**: no crashes, shorter world-load freezes, fewer stutters at 4K / 60 fps.
-2. **Graphical launcher**: resolution, frame rate, display mode, controller and keyboard settings.
-3. **Upscaling and frame generation**: AMD FSR (MIT license) first, then NVIDIA DLSS and Reflex where their licenses
+1. ~~One-step install, settings launcher, release package, automatic release builds~~ (v0.1.2–v0.2.1).
+2. **RecompLauncher listing** once the package is tested.
+3. **Stability and native performance**: shorter world-load freezes, fewer stutters at 4K / 60 fps.
+4. **Upscaling and frame generation**: AMD FSR (MIT license) first, then NVIDIA DLSS and Reflex where their licenses
    allow it alongside GPL-2.0 code.
 
 [AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot) (Astro Bot, built on the same AnyPS5 + Kyty
-approach) shows what such a port can offer and is used as an architectural reference only: it has no license, so
-none of its code is copied here.
+approach) shows what such a port can offer. It is used as an architectural reference only: it has no license, so none
+of its code is copied here.
 
 ## Repository layout
 
 | Path | Content |
 |---|---|
-| `install.ps1`, `install.bat` | one-step install: tools, dump detection, AnyKyty build, fonts, conversion, launcher, shortcut |
-| `Source/launcher/SelfUnwrap.cs`, `Source/launcher/Prepare.cs` | conversion without Python (C# port of AnyKyty's `unwrap_self.py` and of `prepare_eboot.py`); `Tools/check_unwrap_port.ps1` compares it byte for byte with the originals |
-| `Source/package/`, `Tools/package_release.ps1` | `recomplauncher.json` and the Windows release package (prebuilt runtime, no game files) |
-| `Source/launcher/PlayroomNative.cs`, `Tools/build_launcher.ps1` | `PlayroomNative.exe`: settings window, Play, conversion; `--play` / `--prepare` for scripts and launchers |
+| `install.ps1`, `install.bat` | one-step install from source: tools, dump detection, AnyKyty build, fonts, conversion, launcher, shortcut |
+| `Source/launcher/` | `PlayroomNative.exe`: settings window, `--play`, `--prepare` (`PlayroomNative.cs`), conversion with the prebuilt runtime (`Prepare.cs`), C# port of `unwrap_self.py` / `prepare_eboot.py` (`SelfUnwrap.cs`) |
+| `Source/package/` | `recomplauncher.json` and license texts for the release package |
+| `Source/patches/PPSA01325.toml` | game patches ([PATCHES.md](PATCHES.md)) |
+| `Source/input/anyps5-input.PPSA01325.ini` | PC-style keyboard and mouse profile |
+| `.github/workflows/release.yml` | builds the release package for every tag and attaches it to a draft release |
 | `Tools/build_anykyty.ps1` | fetch (pinned) and build AnyKyty with WinLibs GCC + LLVM |
-| `Tools/build_anykyty_game.ps1` | unwrap and prepare the dump's executables, relink with the game patches, assemble `Output\anykyty` |
-| `Tools/play_anykyty.bat`, `Tools/play_anykyty_measure.bat` | start the game; the second one also records AnyKyty's stutter telemetry |
-| `Tools/check_dump.py` | read-only check of a dump folder |
-| `Tools/prepare_eboot.py` | makes the text-segment tail file-backed for the timestep code cave |
-| `Tools/find_asserts.py`, `Tools/disasm.py` | find the game's assert sites; Capstone disassembly of address ranges |
-| `Tools/sample_load.ps1` | read-only profile of a busy period (per-thread CPU, disk reads, stacks of the busiest threads) |
-| `Tools/sample_stacks.ps1`, `Tools/aggregate_stacks.py` | read-only call-stack sampler for a thread of the running game, and its report |
-| `Source/patches/PPSA01325.toml` | game patches |
-| `Source/input/anyps5-input.PPSA01325.ini` | PC-style keyboard and mouse profile (see BUILD.md) |
-| `Tools/bench_anykyty.ps1`, `Tools/bench_report.py` | benchmark without a controller (scripted pad, camera panning, flip telemetry) |
-| `astro.paths.json` | default settings; put your dump location in `astro.paths.local.json` (git-ignored) |
+| `Tools/build_anykyty_game.ps1` | convert the dump from source (Python tools), assemble `Output\anykyty` |
+| `Tools/build_launcher.ps1` | build `PlayroomNative.exe` with the C# compiler that ships with Windows |
+| `Tools/package_release.ps1` | make `PlayroomNative-<version>-Windows-x64.zip` (with game-file and privacy checks) |
+| `Tools/get_fonts.ps1`, `Tools/release_notes.ps1` | fonts at a pinned commit (SHA-256 checked); release notes from CHANGELOG.md |
+| `Tools/check_unwrap_port.ps1` | checks that the C# conversion matches the Python tools byte for byte |
+| `Tools/play_anykyty.bat`, `Tools/play_anykyty_measure.bat`, `Tools/play_anykyty_overlay.bat` | start the game from source; record stutter telemetry; show the overlay from the first frame |
+| `Tools/check_dump.py`, `Tools/prepare_eboot.py` | read-only dump check; code-cave preparation for the timestep patch |
+| `Tools/sample_load.ps1`, `Tools/sample_stacks.ps1`, `Tools/aggregate_stacks.py` | read-only profiling of loads and threads |
+| `Tools/bench_anykyty.ps1`, `Tools/bench_report.py` | benchmark without a controller |
+| `Tools/find_asserts.py`, `Tools/disasm.py` | analysis of the game's code |
+| `astro.paths.json` | defaults for the source scripts; your dump location goes in `astro.paths.local.json` (git-ignored) |
 
 ## Credits and licenses
 
@@ -132,7 +197,7 @@ none of its code is copied here.
 - [AnyPS5](https://github.com/boykopovar/AnyPS5) by boykopovar and contributors — GPL-2.0-only. Relinker and system libraries.
 - [KytyPS5](https://github.com/KytyPS5/KytyPS5) / Kyty by InoriRus and contributors — graphics core.
 - Timestep patch data: ported from [Kestrel](https://github.com/Yugendren/Kestrel) by yugendren (GPL-2.0).
+- [Noto Sans](https://github.com/notofonts/notofonts.github.io) — SIL Open Font License 1.1 (in the release package).
 - [Packwright](https://github.com/itsmemac/Packwright) — GPL-3.0, can be used to extract your own package (not distributed).
-- Noto Sans — SIL Open Font License (not included).
 
 Details: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). This project: GPL-2.0-only (see [LICENSE](LICENSE)).

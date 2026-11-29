@@ -1,6 +1,19 @@
 # Building and running
 
+> **Just want to play?** Use the release package instead: download `PlayroomNative-<version>-Windows-x64.zip` from
+> the [latest release](https://github.com/KakaoXI/PlayroomNative/releases/latest), unzip it, start
+> `PlayroomNative.exe`, choose your dump, press Convert, then Play. Nothing has to be built or installed.
+> This page is for building everything from source and for maintainers.
+
 Tested on Windows 11 x64 (i7-13700K, RTX 5080). All paths are relative to the repository folder.
+
+Two ways to convert a dump exist and give the same `AstroPlayroom.exe` byte for byte:
+
+| | From source (this page) | Release package |
+|---|---|---|
+| Runtime | AnyKyty built on your PC (`Tools/build_anykyty.ps1`) | AnyKyty prebuilt by GitHub Actions, in `runtime\` |
+| Conversion | Python tools (`Tools/build_anykyty_game.ps1`) | `PlayroomNative.exe --prepare` (C# port, no Python) |
+| Needs | Git, Python, CMake, Ninja, about 15 GB | nothing beyond Windows and a Vulkan 1.3 GPU |
 
 ## Requirements
 

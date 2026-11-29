@@ -1,7 +1,8 @@
 # Game patches — Astro's Playroom (PPSA01325) 01.905.000
 
-`Source/patches/PPSA01325.toml` is applied by the AnyKyty relinker (`relinker --patches`) when
-`Tools/build_anykyty_game.ps1` converts the game. Each entry names an address (guest VA in `eboot.elf`), the
+`Source/patches/PPSA01325.toml` is applied by the AnyKyty relinker (`relinker --patches`) when the game is converted:
+by `Tools/build_anykyty_game.ps1` from source, or by `PlayroomNative.exe` (Convert / `--prepare`) from the release
+package, which carries the same file in `runtime\patches\`. Each entry names an address (guest VA in `eboot.elf`), the
 expected original bytes and the new bytes. The relinker checks the original bytes first; a mismatch stops the
 conversion, so the patches only apply to version `01.905.000`. They contain no game code beyond the bytes they
 replace, and the dump itself is never modified.
@@ -26,7 +27,8 @@ GPL-2.0); the upper bound of a step was lowered from 1/10 s to 1/30 s. Below 30 
 instead of taking very large physics steps.
 
 `timestep_cave` lives in the zero tail of the text segment (`0x1f36b00`–`0x1f38000`), which
-`Tools/prepare_eboot.py` makes file-backed in the build copy of `eboot.elf` before relinking.
+`Tools/prepare_eboot.py` (or its C# port in the launcher) makes file-backed in the build copy of `eboot.elf` before
+relinking.
 
 ## Physics asserts
 
