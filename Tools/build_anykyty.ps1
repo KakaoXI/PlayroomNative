@@ -50,13 +50,23 @@ if (-not (Test-Path "$Src\CMakeLists.txt")) { throw "AnyKyty source missing: run
 $head = (& git -C $Src rev-parse HEAD)
 if ($head -ne $AnyKytyCommit) { Write-Warning "AnyKyty checkout is $head, the tested commit is $AnyKytyCommit" }
 
-# Project changes to AnyKyty (Source\anykyty-patches\*.patch), applied once; already-applied patches are skipped.
-foreach ($patch in Get-ChildItem "$Root\Source\anykyty-patches\*.patch" -ErrorAction SilentlyContinue | Sort-Object Name) {
-    & git -C $Src apply --reverse --check --ignore-whitespace $patch.FullName 2>$null
-    if ($LASTEXITCODE -eq 0) { "patch already applied: $($patch.Name)"; continue }
-    & git -C $Src apply --ignore-whitespace $patch.FullName
-    if ($LASTEXITCODE -ne 0) { throw "AnyKyty patch failed: $($patch.Name)" }
-    "patch applied: $($patch.Name)"
+# Project changes to AnyKyty (Source\anykyty-patches\*.patch). The files they touch are reset to the pinned commit and
+# the whole series is applied again in order, so later patches may build on earlier ones. Files no patch touches are
+# left alone; an unchanged series rewrites identical content, which only rebuilds those files.
+$patches = @(Get-ChildItem "$Root\Source\anykyty-patches\*.patch" -ErrorAction SilentlyContinue | Sort-Object Name)
+if ($patches.Count) {
+    # @(): with a single file the result must stay an array, or splatting it passes one argument per character.
+    $touched = @($patches | ForEach-Object { Select-String -Path $_.FullName -Pattern '^\+\+\+ b/(.+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() } } | Sort-Object -Unique)
+    $before = @{}; foreach ($t in $touched) { if (Test-Path "$Src\$t") { $before[$t] = (Get-FileHash "$Src\$t").Hash } }
+    & git -C $Src checkout -q HEAD @touched   # no '--': PowerShell 5.1 drops it when calling native programs
+    if ($LASTEXITCODE -ne 0) { throw 'cannot reset the files touched by the AnyKyty patches' }
+    foreach ($patch in $patches) {
+        & git -C $Src apply --ignore-whitespace $patch.FullName
+        if ($LASTEXITCODE -ne 0) { throw "AnyKyty patch failed: $($patch.Name)" }
+        "patch applied: $($patch.Name)"
+    }
+    # Keep the timestamps of files whose content did not change, so an unchanged series does not trigger a rebuild.
+    foreach ($t in $touched) { if ($before[$t] -and (Get-FileHash "$Src\$t").Hash -ne $before[$t]) { "changed: $t" } }
 }
 
 if ($DownloadToolchain) {
