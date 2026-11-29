@@ -16,7 +16,7 @@ $ErrorActionPreference = 'Continue'
 $Root = Split-Path -Parent $PSScriptRoot
 
 $AnyKytyUrl = 'https://github.com/simnJS/AnyPS5.git'
-$AnyKytyCommit = '978fc506c877cbf3afcf8c242479e9064ee33e0e'   # branch AnyKyty, 2026-11-28
+$AnyKytyCommit = '2b1505e40844cffa9227dfed2f42317069fa1ee6'   # branch AnyKyty, 2026-11-29
 $WinLibsUrl = 'https://github.com/brechtsanders/winlibs_mingw/releases/download/15.2.0posix-14.0.0-ucrt-r7/winlibs-x86_64-posix-seh-gcc-15.2.0-mingw-w64ucrt-14.0.0-r7.zip'
 $WinLibsSha = 'cb2fbad6162540cdf5e1facdce08d4dac359e8cf64f7f696a99274291763b815'
 $LlvmUrl = 'https://github.com/llvm/llvm-project/releases/download/llvmorg-21.1.8/clang+llvm-21.1.8-x86_64-pc-windows-msvc.tar.xz'

@@ -26,7 +26,7 @@ This repository adds, on top of a pinned AnyKyty checkout:
 |---|---|
 | Repository | <https://github.com/simnJS/AnyPS5> |
 | Branch | `AnyKyty` |
-| Commit used | [`978fc506c877cbf3afcf8c242479e9064ee33e0e`](https://github.com/simnJS/AnyPS5/commit/978fc506c877cbf3afcf8c242479e9064ee33e0e) (2026-11-28) |
+| Commit used | [`2b1505e40844cffa9227dfed2f42317069fa1ee6`](https://github.com/simnJS/AnyPS5/commit/2b1505e40844cffa9227dfed2f42317069fa1ee6) (2026-11-29; earlier releases used `978fc506c8`, 2026-11-28) |
 | License | GPL-2.0 |
 | What it combines | the [AnyPS5](https://github.com/boykopovar/AnyPS5) relinker and system libraries, and the Kyty graphics core ([KytyPS5](https://github.com/KytyPS5/KytyPS5)) in pipelined threads |
 

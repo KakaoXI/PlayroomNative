@@ -55,7 +55,7 @@ powershell -File Tools\build_anykyty.ps1 -Setup -DownloadToolchain
 ```
 
 - `-Setup` clones AnyKyty (<https://github.com/simnJS/AnyPS5>, branch `AnyKyty`) at the pinned commit
-  `978fc506c877cbf3afcf8c242479e9064ee33e0e` into `References\simnJS_AnyKyty`, with its submodules.
+  `2b1505e40844cffa9227dfed2f42317069fa1ee6` into `References\simnJS_AnyKyty`, with its submodules.
 - The script also downloads the FFmpeg static libraries AnyKyty's build expects
   (`ffmpeg-mingw-x64.zip` from [KytyPS5/ext-ffmpeg-core](https://github.com/KytyPS5/ext-ffmpeg-core/releases/tag/9ac4cfd195f1),
   built by that repository's GitHub Actions) and checks its SHA-256 before use.

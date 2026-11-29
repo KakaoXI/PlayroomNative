@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased (awaiting a test run)
+
+- **AnyKyty updated** from `978fc506c8` (2026-11-28) to `2b1505e408` (2026-11-29): 57 upstream commits, among them
+  fixes for GPU memory hooks and buffer budgets and performance work on the GPU command thread and shader tables.
+  The previous build is kept locally for rollback.
+
 ## v0.1.2-preview — 2026-11-29
 
 - **One-step installer**: `install.ps1` (or double-click `install.bat`) checks Git, Python, CMake and Ninja (offers to
