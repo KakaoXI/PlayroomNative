@@ -1,10 +1,15 @@
 # Changelog
 
-## Unreleased (awaiting a test run)
+## v0.1.3-preview — 2026-11-29
 
 - **AnyKyty updated** from `978fc506c8` (2026-11-28) to `2b1505e408` (2026-11-29): 57 upstream commits, among them
   fixes for GPU memory hooks and buffer budgets and performance work on the GPU command thread and shader tables.
-  The previous build is kept locally for rollback.
+  Tester run on the update (CPU Plaza and five worlds, about 3 minutes): no crash; median 60 fps, 86 % of
+  30-frame windows at 55 fps or more; world loads 1–3 s as before.
+- **Mouse camera**: sensitivity 2 → 4, linear response (`MouseCurve` 1), higher minimum tilt
+  (`MouseDeadzoneOffset` 0.3) so slow movements always turn the camera, `MouseMaxSpeed` 1.5.
+- **Touchpad swipe with the mouse**: the launchers set `ANYPS5_MOUSE_TOUCHPAD=1`; with the cursor free, holding the
+  left mouse button and dragging swipes the touchpad.
 
 ## v0.1.2-preview — 2026-11-29
 

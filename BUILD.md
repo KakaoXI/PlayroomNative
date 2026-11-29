@@ -107,7 +107,9 @@ Tools\play_anykyty.bat
 `Source/input/anyps5-input.PPSA01325.ini` is copied beside the executable and gives PC-style controls
 (format: AnyKyty [input mapping](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/INPUT_MAPPING.md)).
 Press the **middle mouse button** (or F7) once after the game starts to capture the mouse as the camera; press it
-again to free the cursor. F1 reloads the profile while the game runs.
+again to free the cursor. F1 reloads the profile while the game runs. Mouse speed: `MouseSensitivity` in the profile
+(4 by default; higher is faster). The launchers set `ANYPS5_MOUSE_TOUCHPAD=1`, so with the cursor free a left-button
+drag touches and swipes the touchpad (title screen, rolling ball).
 
 | Action | Keys |
 |---|---|
@@ -122,6 +124,7 @@ again to free the cursor. F1 reloads the profile while the game runs.
 | Options | Escape |
 | Touchpad | Tab (right half), Backspace (left half) |
 | Fullscreen / overlay | F11 / F10 |
+| Touchpad swipe | free the cursor (middle button / F7), then hold the left mouse button and drag |
 
 ## Measuring stutter
 

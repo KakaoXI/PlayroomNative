@@ -3,6 +3,8 @@ rem PlayroomNative: start the AnyKyty build with stutter telemetry (AnyKyty docs
 rem Writes Logs\measure_<date>_<time>\videoout.jsonl and session.log; analyse with
 rem   python References\simnJS_AnyKyty\tools\kyty_pipeline_stalls.py <dir>\videoout.jsonl <dir>\session.log --top 10
 setlocal
+rem Left mouse drag with the cursor free = touchpad swipe (see Source\input\anyps5-input.PPSA01325.ini).
+if not defined ANYPS5_MOUSE_TOUCHPAD set "ANYPS5_MOUSE_TOUCHPAD=1"
 set "ROOT=%~dp0.."
 for /f %%t in ('powershell -NoProfile -Command "Get-Date -Format yyyyMMdd_HHmmss"') do set "STAMP=%%t"
 set "MDIR=%ROOT%\Logs\measure_%STAMP%"
