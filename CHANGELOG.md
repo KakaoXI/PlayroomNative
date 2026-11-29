@@ -1,6 +1,17 @@
 # Changelog
 
-## 2026-11-28 — AnyKyty
+## v0.1.1-preview — 2026-11-29
+
+- **PC-style keyboard and mouse controls**: `Source/input/anyps5-input.PPSA01325.ini` is copied beside the
+  executable (WASD to move, mouse camera after pressing the middle mouse button or F7, Space to jump, left mouse
+  to punch; table in BUILD.md). Checked that the game starts with the profile; the in-game button meanings still
+  need a tester's confirmation.
+- **Benchmark without a controller**: `Tools/bench_anykyty.ps1` boots the game with a scripted pad, picks CONTINUE,
+  pans the camera in CPU Plaza and reports fps, slow chunks, long frames and every world load time
+  (`Tools/bench_report.py`). Baseline measurements are still to be made.
+- Tester report (keyboard and mouse): mostly 55–60 fps with occasional microstutter.
+
+## v0.1.0-preview — 2026-11-28 — AnyKyty
 
 - **Runtime is now [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty)** (commit `978fc506c8`): the AnyPS5
   relinker and system libraries with the Kyty graphics core in pipelined threads. Built on Windows with
