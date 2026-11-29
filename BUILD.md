@@ -102,6 +102,23 @@ Tools\play_anykyty.bat
 - Options (environment variables, see AnyKyty's [user guide](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/ANYKYTY.md#settings)):
   `ANYPS5_VBLANK_HZ=30` for a steady 30 fps, `ANYPS5_LANGUAGE` for the console language, F10 for the overlay.
 
+## Launcher: PlayroomNative.exe
+
+`PlayroomNative.exe` (built by `install.ps1`, or by `Toolsuild_launcher.ps1` with the C# compiler that ships with
+Windows) is a small settings window: dump folder and Convert / Update, resolution, window mode, frame-rate limit,
+VSync, upscaling (FSR 1, CMAA2, sharpening), HDR, mouse speed, touchpad swipe, vibration, game language, performance
+overlay, shader-compiling mode, GPU choice and frame-time recording, plus Play, Saves and Logs. The settings are kept
+in `PlayroomNative.settings.json` beside it, a flat JSON file you can also edit by hand; each one becomes an
+AnyKyty environment variable (see AnyKyty's [settings](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/ANYKYTY.md#settings)),
+and values it does not recognise are ignored rather than passed on.
+
+| Command | Effect |
+|---|---|
+| `PlayroomNative.exe` | the settings window |
+| `PlayroomNative.exe --play` | starts the game with the saved settings, waits for it and returns its exit code |
+| `PlayroomNative.exe --prepare --game <dump folder>` | converts the dump without a window (`install.ps1 -Yes`), printing `progress <0..1> <step>` lines |
+| `PlayroomNative.exe --print-env` | prints the environment `--play` would give the game |
+
 ## Keyboard and mouse
 
 `Source/input/anyps5-input.PPSA01325.ini` is copied beside the executable and gives PC-style controls

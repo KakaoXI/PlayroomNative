@@ -53,3 +53,6 @@ credentials*.json
 # --- Local agent instructions (kept on this machine only) ---
 CLAUDE.md
 .claude/
+
+# Launcher settings (written by PlayroomNative.exe)
+PlayroomNative.settings.json

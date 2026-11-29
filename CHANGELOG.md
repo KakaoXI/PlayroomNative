@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.1.4-preview — 2026-11-29
+
+- **Settings launcher `PlayroomNative.exe`** (`Source/launcher/PlayroomNative.cs`, built by `Tools/build_launcher.ps1`
+  with the C# compiler that ships with Windows, so nothing has to be installed). A window with the dump folder and
+  Convert / Update, resolution, window mode, frame-rate limit, VSync, upscaling, HDR, mouse speed, touchpad swipe,
+  vibration, game language, overlay, shader-compiling mode, GPU and frame-time recording, plus Play, Saves and Logs.
+  Settings in `PlayroomNative.settings.json`. Command line: `--play`, `--prepare --game <dump>` (progress lines,
+  for RecompLauncher later), `--print-env`.
+- `install.ps1` builds the launcher and points the desktop shortcut to it.
+- Checked: settings file round trip, the environment for every option, invalid values ignored, a broken settings file
+  reported, the window at 100 % scale. Not yet checked by a tester: starting the game from the launcher.
+
 ## v0.1.3-preview — 2026-11-29
 
 - **AnyKyty updated** from `978fc506c8` (2026-11-28) to `2b1505e408` (2026-11-29): 57 upstream commits, among them

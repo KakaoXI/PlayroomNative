@@ -55,7 +55,7 @@ See [Known issues](#known-issues) below and [CHANGELOG.md](CHANGELOG.md).
 
 Double-click **`install.bat`** (or run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`). It checks
 Git and Python (offering to install them with winget), finds your dump, builds AnyKyty, downloads the font
-substitutes, converts the game and creates a desktop shortcut. Every download is checked against a pinned SHA-256
+substitutes, converts the game, builds the settings launcher `PlayroomNative.exe` and creates a desktop shortcut to it. Every download is checked against a pinned SHA-256
 digest or commit. A first install takes 10–30 minutes and about 15 GB of disk space. Details: [BUILD.md](BUILD.md).
 
 The same steps by hand:
@@ -102,7 +102,8 @@ none of its code is copied here.
 
 | Path | Content |
 |---|---|
-| `install.ps1`, `install.bat` | one-step install: tools, dump detection, AnyKyty build, fonts, conversion, shortcut |
+| `install.ps1`, `install.bat` | one-step install: tools, dump detection, AnyKyty build, fonts, conversion, launcher, shortcut |
+| `Source/launcher/PlayroomNative.cs`, `Tools/build_launcher.ps1` | `PlayroomNative.exe`: settings window, Play, conversion; `--play` / `--prepare` for scripts and launchers |
 | `Tools/build_anykyty.ps1` | fetch (pinned) and build AnyKyty with WinLibs GCC + LLVM |
 | `Tools/build_anykyty_game.ps1` | unwrap and prepare the dump's executables, relink with the game patches, assemble `Output\anykyty` |
 | `Tools/play_anykyty.bat`, `Tools/play_anykyty_measure.bat` | start the game; the second one also records AnyKyty's stutter telemetry |

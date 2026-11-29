@@ -20,7 +20,8 @@
        LLVM (skipped when already present), FFmpeg libraries, then the build.
     5. Noto Sans fonts (SIL Open Font License) for the console's system fonts, from notofonts at a pinned commit.
     6. Backup of the saves (Output\anykyty\_sd_mem) if they exist, then Tools\build_anykyty_game.ps1.
-    7. Desktop shortcut "Astro's Playroom (PlayroomNative)" to Tools\play_anykyty.bat (skip with -NoShortcut).
+    7. PlayroomNative.exe, the settings launcher (Tools\build_launcher.ps1, built with the C# compiler that ships with
+       Windows), and a desktop shortcut "Astro's Playroom (PlayroomNative)" to it (skip the shortcut with -NoShortcut).
 
   Re-running it is safe: finished steps are skipped or rebuilt incrementally.
 #>
@@ -213,14 +214,18 @@ if ($rc -ne 0 -or -not (Test-Path "$Root\Output\anykyty\AstroPlayroom.exe")) { S
 Write-Ok 'Output\anykyty\AstroPlayroom.exe ready'
 
 # ---------------------------------------------------------------- 7. shortcut
-Write-Step '7/7  Desktop shortcut'
-if ($NoShortcut) { Write-Note 'skipped (-NoShortcut)' }
+Write-Step '7/7  Launcher and desktop shortcut'
+$rc = Invoke-Script "$Root\Tools\build_launcher.ps1" @()
+if ($rc -ne 0 -or -not (Test-Path "$Root\PlayroomNative.exe")) { Write-Warning 'The settings launcher could not be built; Tools\play_anykyty.bat still starts the game.' }
+else { Write-Ok 'PlayroomNative.exe built (settings window and Play)' }
+$launchTarget = if (Test-Path "$Root\PlayroomNative.exe") { "$Root\PlayroomNative.exe" } else { "$Root\Tools\play_anykyty.bat" }
+if ($NoShortcut) { Write-Note 'shortcut skipped (-NoShortcut)' }
 else {
     $lnk = Join-Path ([Environment]::GetFolderPath('Desktop')) "Astro's Playroom (PlayroomNative).lnk"
     $sh = New-Object -ComObject WScript.Shell
     $s = $sh.CreateShortcut($lnk)
-    $s.TargetPath = "$Root\Tools\play_anykyty.bat"
-    $s.WorkingDirectory = "$Root\Output\anykyty"
+    $s.TargetPath = $launchTarget
+    $s.WorkingDirectory = $Root
     $s.IconLocation = "$Root\Output\anykyty\AstroPlayroom.exe,0"
     $s.Description = 'Astro''s Playroom on Windows (PlayroomNative / AnyKyty)'
     $s.Save()
@@ -229,7 +234,8 @@ else {
 
 Write-Host ''
 Write-Host 'All done. Everything is ready.' -ForegroundColor Green
-Write-Host '  Play:   Tools\play_anykyty.bat (or the desktop shortcut). Log: Logs\anykyty_run.log'
+Write-Host '  Play:   PlayroomNative.exe (settings and Play) or the desktop shortcut; Tools\play_anykyty.bat also works.'
+Write-Host '          Log: Logs\anykyty_run.log'
 Write-Host '  Tips:   do not press buttons before the opening cinematic; quit from the game menu so the'
 Write-Host '          graphics pipeline cache is saved (shorter freezes next time).'
 Write-Host '  Saves:  Output\anykyty\_sd_mem   Controls: see BUILD.md (keyboard and mouse, DualSense).'
