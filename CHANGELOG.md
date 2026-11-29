@@ -1,5 +1,18 @@
 # Changelog
 
+## v0.2.1-preview — 2026-11-29
+
+- **Release packages built by GitHub Actions** (`.github/workflows/release.yml`): every tag builds AnyKyty and
+  `PlayroomNative-<tag>-Windows-x64.zip` on a GitHub runner and attaches it to the tag's release, created as a draft
+  until the package is tested. RecompLauncher then installs and updates from the published releases.
+- **No build-machine folder names in the binaries**: `Tools/build_anykyty.ps1` compiles AnyKyty, including its
+  separate Kyty core build, with `-ffile-prefix-map`, and `Tools/package_release.ps1` refuses a package that still
+  contains the build folder, the user profile or the user name. (The v0.2.0 package, never published, had the build
+  folder in 13 libraries.)
+- Fonts are downloaded by the shared `Tools/get_fonts.ps1` (pinned commit, SHA-256 checked) for `install.ps1` and
+  the package.
+- Package checked for hidden dependencies: every DLL its 420 binaries import is in the package or part of Windows.
+
 ## v0.2.0-preview — 2026-11-29
 
 - **Windows release package** `PlayroomNative-v0.2.0-preview-Windows-x64.zip` (about 180 MB, no game files):

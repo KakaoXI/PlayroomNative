@@ -10,7 +10,7 @@
     runtime\fonts\                           Noto Sans substitutes for the console's system fonts (SIL OFL 1.1)
     licenses\                                license texts of AnyKyty, its third-party components, the MinGW runtime, Noto
   The player's PlayroomNative.exe converts their own dump with it (PlayroomNative.exe --prepare --game <dump>).
-  Needs a finished AnyKyty build (Tools\build_anykyty.ps1) and fonts in Output\anykyty\anyps5-fonts (install.ps1).
+  Needs a finished AnyKyty build (Tools\build_anykyty.ps1); the fonts are downloaded and checked by Tools\get_fonts.ps1.
 #>
 param([Parameter(Mandatory)][string]$Version)
 $ErrorActionPreference = 'Stop'
@@ -21,8 +21,8 @@ $name = "PlayroomNative-$Version-Windows-x64"
 $stage = "$Root\Build\package\$name"
 $zip = "$Root\Build\package\$name.zip"
 
-foreach ($need in "$B\core\relinker\relinker.exe", "$B\core\libs\libs\libkernel.prx", "$Root\Output\anykyty\anyps5-fonts\NotoSans-Regular.ttf") {
-    if (-not (Test-Path $need)) { throw "missing: $need (build AnyKyty and run install.ps1 first)" }
+foreach ($need in "$B\core\relinker\relinker.exe", "$B\core\libs\libs\libkernel.prx") {
+    if (-not (Test-Path $need)) { throw "missing: $need (build AnyKyty first: Tools\build_anykyty.ps1)" }
 }
 $commit = (& git -C $Src rev-parse HEAD).Trim()
 $own = (& git -C $Root rev-parse HEAD).Trim()
@@ -38,7 +38,8 @@ Get-ChildItem "$B\core\libs\libs" -File | Where-Object { $_.Extension -in '.prx'
 foreach ($d in 'libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll') { Copy-Item "$Root\Tools\toolchains\winlibs\mingw64\bin\$d" "$stage\runtime\libs\" }
 Copy-Item "$Root\Source\patches\PPSA01325.toml" "$stage\runtime\patches\"
 Copy-Item "$Root\Source\input\anyps5-input.PPSA01325.ini" "$stage\runtime\input\"
-Copy-Item "$Root\Output\anykyty\anyps5-fonts\*.ttf" "$stage\runtime\fonts\"
+powershell -NoProfile -ExecutionPolicy Bypass -File "$Root\Tools\get_fonts.ps1" -Destination "$stage\runtime\fonts" | Out-Host
+if ($LASTEXITCODE -ne 0) { throw 'font download failed' }
 
 # Licenses: AnyKyty itself, every third-party component in its tree, the MinGW runtime and the fonts.
 Copy-Item "$Src\LICENSE" "$stage\licenses\AnyKyty-LICENSE.txt"
@@ -91,6 +92,18 @@ License texts: the licenses folder.
 # Nothing from a game may be in the package.
 $bad = Get-ChildItem $stage -Recurse -File | Where-Object { $_.Name -match '(?i)eboot|\.elf$|\.self$|\.sprx$|guest\.prx$|param\.json|\.pkg$' -or $_.FullName -match '(?i)\\app0\\|_sd_mem|_PipelineCache' }
 if ($bad) { $bad | ForEach-Object FullName; throw 'game files found in the package' }
+
+# No folder names of the machine that built it: the build folder, the user profile and the user name, as ASCII and
+# as UTF-16 (build_anykyty.ps1 maps the build folder away with -ffile-prefix-map).
+$private = @($Root, ($Root -replace '\\', '/'), $env:USERPROFILE, ($env:USERPROFILE -replace '\\', '/'), "\$env:USERNAME\", "/$env:USERNAME/") | Sort-Object -Unique
+$leaks = @()
+foreach ($f in Get-ChildItem $stage -Recurse -File) {
+    $bytes = [IO.File]::ReadAllBytes($f.FullName)
+    $ascii = [Text.Encoding]::ASCII.GetString($bytes); $wide = [Text.Encoding]::Unicode.GetString($bytes)
+    foreach ($p in $private) { if ($ascii.IndexOf($p, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or $wide.IndexOf($p, [StringComparison]::OrdinalIgnoreCase) -ge 0) { $leaks += $f.FullName.Substring($stage.Length + 1); break } }
+}
+if ($leaks) { $leaks | Select-Object -First 20; throw "$($leaks.Count) file(s) contain folder names of this machine: rebuild AnyKyty with Tools\build_anykyty.ps1" }
+"privacy check: no folder names of this machine in the package"
 
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Push-Location "$Root\Build\package"

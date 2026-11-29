@@ -158,3 +158,16 @@ writes `Logs\measure_<date>_<time>\` with `run.log`, AnyKyty's flip telemetry (`
 Change `$AnyKytyCommit` in `Tools\build_anykyty.ps1`, fetch that commit in `References\simnJS_AnyKyty`
 (`git fetch --depth 1 origin <commit>; git checkout FETCH_HEAD; git submodule update --init --recursive --depth 1`),
 then rebuild (step 2) and convert again (step 3). The dump and the saves are not affected.
+
+## Release packages (maintainers)
+
+Every tag `v*` pushed to GitHub runs [`.github/workflows/release.yml`](.github/workflows/release.yml) on a
+`windows-latest` runner: it builds AnyKyty at the pinned commit (`Tools/build_anykyty.ps1 -Setup -DownloadToolchain`),
+makes `PlayroomNative-<tag>-Windows-x64.zip` (`Tools/package_release.ps1`) and attaches it to the tag's release. A new
+release is created as a **draft** with notes from this tag's CHANGELOG section (`Tools/release_notes.ps1`): download
+the zip from the draft, test it, then publish the release. RecompLauncher offers published, non-pre-release releases.
+
+`Tools/package_release.ps1` refuses to make a package that contains game files, or folder names of the machine that
+builds it (`Tools/build_anykyty.ps1` compiles with `-ffile-prefix-map`, so the binaries name source files relative to
+the repository). To make a package locally: `powershell -File Tools/package_release.ps1 -Version v0.0.0-test`.
+`Tools/check_unwrap_port.ps1` checks that the launcher's C# conversion matches the Python tools byte for byte.

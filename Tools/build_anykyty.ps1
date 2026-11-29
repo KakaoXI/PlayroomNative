@@ -99,9 +99,37 @@ Get-Verified $FfmpegUrl "$B\externals\9ac4cfd195f1-ffmpeg-mingw-x64.zip" $Ffmpeg
 
 New-Item -ItemType Directory -Force "$Root\Logs" | Out-Null
 $log = "$Root\Logs\anykyty_build.log"
-& cmd.exe /d /c "cmake -S `"$Src`" -B `"$B`" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ -DANYPS5_KYTY_JOBS=$Jobs -DPython3_EXECUTABLE=`"$Python`" > `"$log`" 2>&1"
+# The compiler writes source file names into the binaries (assert messages, __FILE__, lambda names). Map the build
+# folder to a relative path, so released binaries do not carry the builder's own folder names.
+$rootFwd = ($Root -replace '\\', '/').TrimEnd('/')
+$prefixMap = "-ffile-prefix-map=$rootFwd/= -ffile-prefix-map=$($Root.TrimEnd('\'))\="
+# The Kyty core is a separate CMake project (ExternalProject, built with clang) that does not receive CMAKE_*_FLAGS:
+# CFLAGS/CXXFLAGS reach it, but only when ExternalProject configures it, so a Kyty build made without them is removed
+# (its folder and its step stamps) and configured again from the start.
+$env:CFLAGS = $prefixMap
+$env:CXXFLAGS = $prefixMap
+$kytyCache = "$B\core\kyty\CMakeCache.txt"
+$kytyGood = (Test-Path $kytyCache) -and (Select-String -Path $kytyCache -SimpleMatch 'ffile-prefix-map' -Quiet) -and
+    (Select-String -Path $kytyCache -Pattern '^CMAKE_CXX_COMPILER:\w+=.*clang\+\+' -Quiet) -and (Test-Path "$B\core\kyty\build.ninja")
+$kytyStale = (Test-Path "$B\core\kyty") -and -not $kytyGood
+if ($kytyStale) {
+    Remove-Item -Recurse -Force "$B\core\kyty"
+    if (Test-Path "$B\kyty_gpu-prefix") { Remove-Item -Recurse -Force "$B\kyty_gpu-prefix" }
+    'Kyty core build removed: it is configured again with the file-prefix map'
+}
+& cmd.exe /d /c "cmake -S `"$Src`" -B `"$B`" -G Ninja -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=OFF -DCMAKE_C_COMPILER=gcc -DCMAKE_CXX_COMPILER=g++ `"-DCMAKE_C_FLAGS=$prefixMap`" `"-DCMAKE_CXX_FLAGS=$prefixMap`" -DANYPS5_KYTY_JOBS=$Jobs -DPython3_EXECUTABLE=`"$Python`" > `"$log`" 2>&1"
 "configure exit=$LASTEXITCODE"
 if ($LASTEXITCODE -ne 0) { Get-Content $log | Select-String -Pattern 'error|Error' | Select-Object -Last 15 | ForEach-Object Line; exit 1 }
+# libpsl's table generator writes the absolute path of its suffix list into the generated header (used only to look
+# for a newer list on disk, which a player's PC never has). Generate it first and make that path relative, so no
+# build folder name ends up in the libraries. The header stays newer than its inputs, so it is not generated again.
+& cmd.exe /d /c "cmake --build `"$B`" --target 3rdparty/libpsl/suffixes_dafsa.h >> `"$log`" 2>&1"
+$pslHeader = "$B\3rdparty\libpsl\suffixes_dafsa.h"
+if (Test-Path $pslHeader) {
+    $text = [IO.File]::ReadAllText($pslHeader)
+    $relative = $text.Replace("$rootFwd/", '').Replace("$($Root.TrimEnd('\'))\", '')
+    if ($relative -ne $text) { [IO.File]::WriteAllText($pslHeader, $relative); 'libpsl table: source path made relative' }
+}
 & cmd.exe /d /c "cmake --build `"$B`" --target kyty_gpu libs relinker --parallel $Jobs >> `"$log`" 2>&1"
 "build exit=$LASTEXITCODE"
 if ($LASTEXITCODE -ne 0) { Get-Content $log | Select-String -Pattern 'error:|FAILED' | Select-Object -First 15 | ForEach-Object Line; exit 1 }
