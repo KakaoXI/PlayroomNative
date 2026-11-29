@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.1.3-preview — 2026-11-29
+
+- **One-step installer**: `install.ps1` (or double-click `install.bat`) checks Git, Python, CMake and Ninja (offers to
+  install only what is missing), finds and checks your dump, builds AnyKyty, downloads the Noto Sans font substitutes
+  (pinned commit, SHA-256 checked), backs up the saves, converts the game and creates a desktop shortcut.
+- `Tools/build_anykyty.ps1 -DownloadToolchain` no longer downloads a toolchain that is already extracted.
+- README: roadmap (stability and native performance first, then a graphical launcher, then FSR / frame generation and
+  DLSS / Reflex as licenses allow); stale mentions of the withdrawn read patch removed.
+- AnyKyty is still unmodified; game patches unchanged.
+
 ## 2026-11-29 — v0.1.2 withdrawn
 
 - The AnyKyty read patch of v0.1.2 was withdrawn after crashes at start (heap corruption). The project is back

@@ -30,9 +30,9 @@ This repository adds, on top of a pinned AnyKyty checkout:
 | License | GPL-2.0 |
 | What it combines | the [AnyPS5](https://github.com/boykopovar/AnyPS5) relinker and system libraries, and the Kyty graphics core ([KytyPS5](https://github.com/KytyPS5/KytyPS5)) in pipelined threads |
 
-The AnyKyty source is used unmodified except for the small patches in `Source/anykyty-patches/` (applied by
-`Tools/build_anykyty.ps1`, Windows-only file-reading speedups). All other project-specific changes are game patches
-applied to the game executable during conversion.
+The AnyKyty source is used unmodified (`Tools/build_anykyty.ps1` can apply project patches from
+`Source/anykyty-patches/`; there are none at present). All project-specific changes are game patches applied to the
+game executable during conversion.
 
 ## Status (preliminary, 2026-11-28)
 
@@ -53,7 +53,12 @@ See [Known issues](#known-issues) below and [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 
-Full instructions: [BUILD.md](BUILD.md).
+Double-click **`install.bat`** (or run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`). It checks
+Git and Python (offering to install them with winget), finds your dump, builds AnyKyty, downloads the font
+substitutes, converts the game and creates a desktop shortcut. Every download is checked against a pinned SHA-256
+digest or commit. A first install takes 10–30 minutes and about 15 GB of disk space. Details: [BUILD.md](BUILD.md).
+
+The same steps by hand:
 
 ```powershell
 python -m pip install cmake ninja
@@ -71,8 +76,8 @@ Tools\play_anykyty.bat                                              # start the 
 - **World loading is disk-bound.** Profile of entering GPU Jungle (2026-11-29, `Tools/sample_load.ps1`): the game
   reads about 5.5 GiB in ~9 s through about 108,000 reads of ~53 KiB each, ~650 MB/s, while the CPU is mostly
   idle. An NVMe drive reaches several GB/s only with large or parallel reads. AnyKyty's Windows `pread`
-  executes the game's batch reads (PS5 APR API) one at a time. Patch 0001 (v0.1.2) removed the per-read file
-  open and cut the reads from 108,288 to 24,235 (busy disk time 10 s → 8 s); parallel reads are the next step.
+  executes the game's batch reads (PS5 APR API) one at a time. A first patch (v0.1.2) cut the reads from 108,288 to
+  24,235 but was withdrawn after crashes at start; a safer approach is being investigated.
 - **Frame-rate drops.** The graphics core's execute stage is the limit in busy scenes (CPU Plaza drops to 45–50 fps).
   Upstream plan: [simnJS/AnyPS5#168](https://github.com/simnJS/AnyPS5/issues/168). A variable-refresh display (G-SYNC)
   hides most of these drops; `ANYPS5_VBLANK_HZ=30` locks the game to 30 fps if you prefer a steady rate.
@@ -80,10 +85,24 @@ Tools\play_anykyty.bat                                              # start the 
   is unknown; the `silence_asserts` patch lets the game continue as its own code does.
 - Only game version `01.905.000` is supported by the patches.
 
+## Roadmap
+
+The goal is a complete, polished unofficial PC port, not only a technical demonstration. In order:
+
+1. **Stability and native performance**: no crashes, shorter world-load freezes, fewer stutters at 4K / 60 fps.
+2. **Graphical launcher**: resolution, frame rate, display mode, controller and keyboard settings.
+3. **Upscaling and frame generation**: AMD FSR (MIT license) first, then NVIDIA DLSS and Reflex where their licenses
+   allow it alongside GPL-2.0 code.
+
+[AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot) (Astro Bot, built on the same AnyPS5 + Kyty
+approach) shows what such a port can offer and is used as an architectural reference only: it has no license, so
+none of its code is copied here.
+
 ## Repository layout
 
 | Path | Content |
 |---|---|
+| `install.ps1`, `install.bat` | one-step install: tools, dump detection, AnyKyty build, fonts, conversion, shortcut |
 | `Tools/build_anykyty.ps1` | fetch (pinned) and build AnyKyty with WinLibs GCC + LLVM |
 | `Tools/build_anykyty_game.ps1` | unwrap and prepare the dump's executables, relink with the game patches, assemble `Output\anykyty` |
 | `Tools/play_anykyty.bat`, `Tools/play_anykyty_measure.bat` | start the game; the second one also records AnyKyty's stutter telemetry |
@@ -93,7 +112,6 @@ Tools\play_anykyty.bat                                              # start the 
 | `Tools/sample_load.ps1` | read-only profile of a busy period (per-thread CPU, disk reads, stacks of the busiest threads) |
 | `Tools/sample_stacks.ps1`, `Tools/aggregate_stacks.py` | read-only call-stack sampler for a thread of the running game, and its report |
 | `Source/patches/PPSA01325.toml` | game patches |
-| `Source/anykyty-patches/` | small Windows-only patches to AnyKyty (file-reading speedups) |
 | `Source/input/anyps5-input.PPSA01325.ini` | PC-style keyboard and mouse profile (see BUILD.md) |
 | `Tools/bench_anykyty.ps1`, `Tools/bench_report.py` | benchmark without a controller (scripted pad, camera panning, flip telemetry) |
 | `astro.paths.json` | default settings; put your dump location in `astro.paths.local.json` (git-ignored) |

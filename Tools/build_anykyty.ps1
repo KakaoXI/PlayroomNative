@@ -71,10 +71,13 @@ if ($patches.Count) {
 
 if ($DownloadToolchain) {
     $dl = "$TC\dl"
-    Get-Verified $WinLibsUrl "$dl\winlibs-15.2.0-r7.zip" $WinLibsSha
-    if (-not (Test-Path "$TC\winlibs\mingw64\bin\gcc.exe")) { Expand-Archive "$dl\winlibs-15.2.0-r7.zip" "$TC\winlibs" -Force }
-    Get-Verified $LlvmUrl "$dl\clang+llvm-21.1.8.tar.xz" $LlvmSha
+    # Toolchains that are already extracted are kept: nothing is downloaded again.
+    if (-not (Test-Path "$TC\winlibs\mingw64\bin\gcc.exe")) {
+        Get-Verified $WinLibsUrl "$dl\winlibs-15.2.0-r7.zip" $WinLibsSha
+        Expand-Archive "$dl\winlibs-15.2.0-r7.zip" "$TC\winlibs" -Force
+    }
     if (-not (Get-ChildItem "$TC\llvm" -Directory -ErrorAction SilentlyContinue)) {
+        Get-Verified $LlvmUrl "$dl\clang+llvm-21.1.8.tar.xz" $LlvmSha
         New-Item -ItemType Directory -Force "$TC\llvm" | Out-Null
         & tar.exe -xf "$dl\clang+llvm-21.1.8.tar.xz" -C "$TC\llvm"
     }

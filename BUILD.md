@@ -18,6 +18,28 @@ Tested on Windows 11 x64 (i7-13700K, RTX 5080). All paths are relative to the re
   `sce_module\`, `sce_sys\` and the game data. A package you own can be extracted with
   [Packwright](https://github.com/itsmemac/Packwright) (built from source).
 
+## One-step install
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1     # or double-click install.bat
+```
+
+`install.ps1` runs steps 1–4 below for you:
+
+1. checks Git and Python 3.11+ and, only if one is missing, offers to install it with winget (it asks first); installs
+   CMake and Ninja with pip only if they are missing. Tools you already have are used as they are;
+2. finds your dump: `-DumpDir <folder>`, or `dumpDir` from `astro.paths.local.json`, or a search for folders named
+   `*PPSA01325*` two levels deep on your drives, or it asks. The folder must have `eboot.bin` and `sce_sys\param.json`
+   with title ID `PPSA01325`; the choice is saved in `astro.paths.local.json`;
+3. builds AnyKyty (`Toolsuild_anykyty.ps1 -Setup -DownloadToolchain`; toolchains already in `Tools	oolchains` are
+   not downloaded again);
+4. downloads the Noto Sans fonts from [notofonts](https://github.com/notofonts/notofonts.github.io) at a pinned commit,
+   checking each file's SHA-256;
+5. backs up `Outputnykyty\_sd_mem` to `Outputackups\` if it exists, converts the game and creates a desktop
+   shortcut (`-NoShortcut` to skip it).
+
+Options: `-Yes` answers every question with yes, `-Jobs <n>` sets the build parallelism. Re-running it is safe.
+
 ## 1. Point the scripts at your dump
 
 Create `astro.paths.local.json` (git-ignored) next to `astro.paths.json`:
