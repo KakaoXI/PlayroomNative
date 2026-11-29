@@ -1,0 +1,94 @@
+diff --git a/core/libs/prx/libkernel/Apr/src/Apr.cpp b/core/libs/prx/libkernel/Apr/src/Apr.cpp
+index 13af532..7a3ad89 100644
+--- a/core/libs/prx/libkernel/Apr/src/Apr.cpp
++++ b/core/libs/prx/libkernel/Apr/src/Apr.cpp
+@@ -323,6 +323,47 @@ std::optional<AprFile> _findFile(std::uint32_t id) {
+     return g_files[id];
+ }
+ 
++#ifdef _WIN32
++struct AprHostHandle {
++    explicit AprHostHandle(HANDLE opened) : handle(opened) {}
++    ~AprHostHandle() { if (handle != INVALID_HANDLE_VALUE) CloseHandle(handle); }
++    AprHostHandle(const AprHostHandle&) = delete;
++    AprHostHandle& operator=(const AprHostHandle&) = delete;
++    HANDLE handle = INVALID_HANDLE_VALUE;
++};
++
++std::shared_ptr<AprHostHandle> _hostHandle(const std::filesystem::path& path) {
++    static std::mutex mutex;
++    static std::unordered_map<std::wstring, std::shared_ptr<AprHostHandle>> handles;
++    std::lock_guard lock(mutex);
++    if (const auto found = handles.find(path.native()); found != handles.end()) return found->second;
++    const HANDLE opened = CreateFileW(path.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
++        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OVERLAPPED, nullptr);
++    if (opened == INVALID_HANDLE_VALUE) return nullptr;
++    if (handles.size() >= 1024) handles.clear();
++    auto entry = std::make_shared<AprHostHandle>(opened);
++    handles.emplace(path.native(), entry);
++    return entry;
++}
++
++std::int64_t _hostReadAt(HANDLE handle, void* buffer, DWORD bytes, std::uint64_t offset) {
++    thread_local const HANDLE event = CreateEventW(nullptr, TRUE, FALSE, nullptr);
++    OVERLAPPED overlapped{};
++    overlapped.Offset = static_cast<DWORD>(offset);
++    overlapped.OffsetHigh = static_cast<DWORD>(offset >> 32u);
++    overlapped.hEvent = event;
++    ResetEvent(event);
++    if (!ReadFile(handle, buffer, bytes, nullptr, &overlapped)) {
++        const DWORD error = GetLastError();
++        if (error == ERROR_HANDLE_EOF) return 0;
++        if (error != ERROR_IO_PENDING) return -1;
++    }
++    DWORD done = 0;
++    if (!GetOverlappedResult(handle, &overlapped, &done, TRUE)) return GetLastError() == ERROR_HANDLE_EOF ? 0 : -1;
++    return done;
++}
++#endif
++
+ int _readFile(const Apr::ReadFileCommand& command) {
+     static const bool trace = std::getenv("APS5_TRACE_APR") != nullptr;
+     const auto found = _findFile(command.fileId);
+@@ -352,6 +393,33 @@ int _readFile(const Apr::ReadFileCommand& command) {
+         return 0;
+     }
+     const auto hostPath = _hostPath(file.path);
++#ifdef _WIN32
++    const auto host = _hostHandle(hostPath);
++    if (!host) {
++        std::error_code missing;
++        return failed(std::filesystem::exists(hostPath, missing) ? SCE_KERNEL_ERROR_EIO : SCE_KERNEL_ERROR_ENOENT, "cannot open the file");
++    }
++    const GuestArena::HostWrite hostDestination(reinterpret_cast<void*>(command.destination), command.size);
++    if (!hostDestination.Open()) return failed(SCE_KERNEL_ERROR_EFAULT, "the destination is not writable guest memory");
++    thread_local std::vector<char> hostStaging;
++    hostStaging.resize(static_cast<std::size_t>(std::min<std::uint64_t>(command.size, 1024u * 1024u)));
++    std::uint64_t hostRead = 0;
++    while (hostRead < command.size) {
++        const auto wanted = std::min<std::uint64_t>(command.size - hostRead, hostStaging.size());
++        const auto obtained = _hostReadAt(host->handle, hostStaging.data(), static_cast<DWORD>(wanted), command.offset + hostRead);
++        if (obtained < 0) return failed(SCE_KERNEL_ERROR_EIO, "the host read failed");
++        if (obtained != 0) std::memcpy(reinterpret_cast<char*>(command.destination) + hostRead, hostStaging.data(), static_cast<std::size_t>(obtained));
++        hostRead += static_cast<std::uint64_t>(obtained);
++        if (static_cast<std::uint64_t>(obtained) != wanted) break;
++    }
++    if (hostRead != command.size) {
++        LARGE_INTEGER fileSize{};
++        if (!GetFileSizeEx(host->handle, &fileSize) || command.offset + hostRead < static_cast<std::uint64_t>(fileSize.QuadPart))
++            return failed(SCE_KERNEL_ERROR_EIO, "the read came back short before the end of the file");
++        std::memset(reinterpret_cast<char*>(command.destination) + hostRead, 0, static_cast<std::size_t>(command.size - hostRead));
++    }
++    return 0;
++#else
+     std::ifstream stream(hostPath, std::ios::binary);
+     if (!stream) {
+         std::error_code missing;
+@@ -378,6 +446,7 @@ int _readFile(const Apr::ReadFileCommand& command) {
+         std::memset(reinterpret_cast<char*>(command.destination) + read, 0, static_cast<std::size_t>(command.size - read));
+     }
+     return 0;
++#endif
+ }
+ 
+ std::string _addressText(std::uint64_t address) {

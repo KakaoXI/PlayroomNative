@@ -50,6 +50,15 @@ if (-not (Test-Path "$Src\CMakeLists.txt")) { throw "AnyKyty source missing: run
 $head = (& git -C $Src rev-parse HEAD)
 if ($head -ne $AnyKytyCommit) { Write-Warning "AnyKyty checkout is $head, the tested commit is $AnyKytyCommit" }
 
+# Project changes to AnyKyty (Source\anykyty-patches\*.patch), applied once; already-applied patches are skipped.
+foreach ($patch in Get-ChildItem "$Root\Source\anykyty-patches\*.patch" -ErrorAction SilentlyContinue | Sort-Object Name) {
+    & git -C $Src apply --reverse --check --ignore-whitespace $patch.FullName 2>$null
+    if ($LASTEXITCODE -eq 0) { "patch already applied: $($patch.Name)"; continue }
+    & git -C $Src apply --ignore-whitespace $patch.FullName
+    if ($LASTEXITCODE -ne 0) { throw "AnyKyty patch failed: $($patch.Name)" }
+    "patch applied: $($patch.Name)"
+}
+
 if ($DownloadToolchain) {
     $dl = "$TC\dl"
     Get-Verified $WinLibsUrl "$dl\winlibs-15.2.0-r7.zip" $WinLibsSha

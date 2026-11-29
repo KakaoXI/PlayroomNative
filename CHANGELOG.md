@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.1.2-preview — 2026-11-29
+
+- **Faster world loading (first step)**: AnyKyty patch `Source/anykyty-patches/0001-apr-reuse-host-handles-positional-reads.patch`
+  (Windows only). The game loads worlds through the PS5 APR batch-read API; AnyKyty opened and closed the file for
+  every read command and read it in 64 KiB pieces. The patch keeps one host handle per file and reads at an explicit
+  offset in pieces of up to 1 MiB. `Tools/build_anykyty.ps1` applies project patches to the pinned AnyKyty checkout.
+- Measured entering GPU Jungle (same machine, `Tools/sample_load.ps1`): reads 108,288 → 24,235 for the same 5.5 GiB,
+  busy disk time 10 s → 8 s, peak 784 → 878 MB/s. Tester: the freeze is a little lighter but still there.
+  Reads still run one at a time; parallel reads are the next step.
+- Analysis tools: `Tools/sample_load.ps1`, `Tools/play_anykyty_overlay.bat` (performance overlay for videos).
+
 ## v0.1.1-preview — 2026-11-29
 
 - **PC-style keyboard and mouse controls**: `Source/input/anyps5-input.PPSA01325.ini` is copied beside the

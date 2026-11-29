@@ -14,7 +14,7 @@ depends on a **compatibility runtime**: AnyKyty's reimplementations of the PS5 s
 audio, save data, …) and the Kyty graphics core, which translates the PS5 GPU command stream to Vulkan.
 So this is **not** a full static recompilation or a source port of the game.
 
-This repository adds, on top of an unmodified, pinned AnyKyty checkout:
+This repository adds, on top of a pinned AnyKyty checkout:
 
 - `Source/patches/PPSA01325.toml`: game patches applied while relinking (real-time timestep, physics assert
   handling), see [PATCHES.md](PATCHES.md);
@@ -30,8 +30,9 @@ This repository adds, on top of an unmodified, pinned AnyKyty checkout:
 | License | GPL-2.0 |
 | What it combines | the [AnyPS5](https://github.com/boykopovar/AnyPS5) relinker and system libraries, and the Kyty graphics core ([KytyPS5](https://github.com/KytyPS5/KytyPS5)) in pipelined threads |
 
-The AnyKyty source is used **unmodified**. All project-specific changes are game patches applied to the game
-executable during conversion.
+The AnyKyty source is used unmodified except for the small patches in `Source/anykyty-patches/` (applied by
+`Tools/build_anykyty.ps1`, Windows-only file-reading speedups). All other project-specific changes are game patches
+applied to the game executable during conversion.
 
 ## Status (preliminary, 2026-11-28)
 
@@ -70,8 +71,8 @@ Tools\play_anykyty.bat                                              # start the 
 - **World loading is disk-bound.** Profile of entering GPU Jungle (2026-11-29, `Tools/sample_load.ps1`): the game
   reads about 5.5 GiB in ~9 s through about 108,000 reads of ~53 KiB each, ~650 MB/s, while the CPU is mostly
   idle. An NVMe drive reaches several GB/s only with large or parallel reads. AnyKyty's Windows `pread`
-  serialises reads per file (a lock around a positioned `ReadFile`), so the game's loads run close to one request
-  at a time. Faster loading needs parallel reads in the runtime (planned investigation).
+  executes the game's batch reads (PS5 APR API) one at a time. Patch 0001 (v0.1.2) removed the per-read file
+  open and cut the reads from 108,288 to 24,235 (busy disk time 10 s → 8 s); parallel reads are the next step.
 - **Frame-rate drops.** The graphics core's execute stage is the limit in busy scenes (CPU Plaza drops to 45–50 fps).
   Upstream plan: [simnJS/AnyPS5#168](https://github.com/simnJS/AnyPS5/issues/168). A variable-refresh display (G-SYNC)
   hides most of these drops; `ANYPS5_VBLANK_HZ=30` locks the game to 30 fps if you prefer a steady rate.
@@ -92,6 +93,7 @@ Tools\play_anykyty.bat                                              # start the 
 | `Tools/sample_load.ps1` | read-only profile of a busy period (per-thread CPU, disk reads, stacks of the busiest threads) |
 | `Tools/sample_stacks.ps1`, `Tools/aggregate_stacks.py` | read-only call-stack sampler for a thread of the running game, and its report |
 | `Source/patches/PPSA01325.toml` | game patches |
+| `Source/anykyty-patches/` | small Windows-only patches to AnyKyty (file-reading speedups) |
 | `Source/input/anyps5-input.PPSA01325.ini` | PC-style keyboard and mouse profile (see BUILD.md) |
 | `Tools/bench_anykyty.ps1`, `Tools/bench_report.py` | benchmark without a controller (scripted pad, camera panning, flip telemetry) |
 | `astro.paths.json` | default settings; put your dump location in `astro.paths.local.json` (git-ignored) |
