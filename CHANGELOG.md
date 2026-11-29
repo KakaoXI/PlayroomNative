@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.2.0-preview — 2026-11-29
+
+- **Windows release package** `PlayroomNative-v0.2.0-preview-Windows-x64.zip` (about 180 MB, no game files):
+  `PlayroomNative.exe` and a prebuilt runtime (AnyKyty `2b1505e408` built unmodified, MinGW runtime, game patches,
+  keyboard/mouse profile, Noto Sans fonts) with license texts and `SOURCE.txt`. Unzip, choose your dump, Convert, Play:
+  no Python, compiler or download needed. Made by `Tools/package_release.ps1`.
+- **Conversion without Python**: `PlayroomNative.exe --prepare --game <dump>` and the Convert button use C# ports of
+  AnyKyty's `unwrap_self.py` and of `prepare_eboot.py` (`Source/launcher/SelfUnwrap.cs`, `Prepare.cs`).
+  `Tools/check_unwrap_port.ps1`: eboot.bin and both bundled modules come out byte-identical to the Python tools.
+  Tested from the extracted package in a clean folder: conversion in 9 seconds, `AstroPlayroom.exe` byte-identical to
+  the source build, same 418 libraries and app0 layout; the dump unchanged (same file count before and after).
+- **RecompLauncher manifest** `recomplauncher.json` in the package (inputs, prepare, start, settings, saves, logs,
+  exit codes), valid against RecompLauncher's schema. Not yet submitted to RecompLauncher.
+- Not yet checked by a tester: starting the game from the package.
+
 ## v0.1.4-preview — 2026-11-29
 
 - **Settings launcher `PlayroomNative.exe`** (`Source/launcher/PlayroomNative.cs`, built by `Tools/build_launcher.ps1`

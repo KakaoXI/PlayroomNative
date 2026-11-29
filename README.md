@@ -53,6 +53,13 @@ See [Known issues](#known-issues) below and [CHANGELOG.md](CHANGELOG.md).
 
 ## Quick start
 
+**Easiest: the release package.** Download `PlayroomNative-<version>-Windows-x64.zip` from the
+[latest release](https://github.com/KakaoXI/PlayroomNative/releases/latest) and unzip it. It contains no game files;
+nothing else needs to be installed. Start `PlayroomNative.exe`, choose the folder of your dump, then press **Convert**
+(under a minute: the dump is only read and its data folders are linked, not copied), then **Play**.
+
+**From source**:
+
 Double-click **`install.bat`** (or run `powershell -NoProfile -ExecutionPolicy Bypass -File install.ps1`). It checks
 Git and Python (offering to install them with winget), finds your dump, builds AnyKyty, downloads the font
 substitutes, converts the game, builds the settings launcher `PlayroomNative.exe` and creates a desktop shortcut to it. Every download is checked against a pinned SHA-256
@@ -103,6 +110,8 @@ none of its code is copied here.
 | Path | Content |
 |---|---|
 | `install.ps1`, `install.bat` | one-step install: tools, dump detection, AnyKyty build, fonts, conversion, launcher, shortcut |
+| `Source/launcher/SelfUnwrap.cs`, `Source/launcher/Prepare.cs` | conversion without Python (C# port of AnyKyty's `unwrap_self.py` and of `prepare_eboot.py`); `Tools/check_unwrap_port.ps1` compares it byte for byte with the originals |
+| `Source/package/`, `Tools/package_release.ps1` | `recomplauncher.json` and the Windows release package (prebuilt runtime, no game files) |
 | `Source/launcher/PlayroomNative.cs`, `Tools/build_launcher.ps1` | `PlayroomNative.exe`: settings window, Play, conversion; `--play` / `--prepare` for scripts and launchers |
 | `Tools/build_anykyty.ps1` | fetch (pinned) and build AnyKyty with WinLibs GCC + LLVM |
 | `Tools/build_anykyty_game.ps1` | unwrap and prepare the dump's executables, relink with the game patches, assemble `Output\anykyty` |

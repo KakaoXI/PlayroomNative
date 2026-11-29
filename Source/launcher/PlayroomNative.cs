@@ -10,6 +10,10 @@
 //   --game <dump folder>                   also accepted with --play and by the window: saved as the dump location
 //   --settings <file>                      use another settings file (default: PlayroomNative.settings.json here)
 //   --print-env                            print the environment --play would give the game, and exit
+//   --unwrap <in> <out>, --prepare-eboot <elf>   the two conversion steps alone (checks of the C# port)
+//
+// A release package carries a prebuilt runtime in runtime\ (relinker, system libraries, patches, fonts); --prepare
+// then converts with it directly (Prepare.cs). In the source repository it runs install.ps1, which builds everything.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -232,6 +236,16 @@ namespace PlayroomNative
                 if (arg == "--play") play = true;
                 else if (arg == "--prepare") prepare = true;
                 else if (arg == "--print-env") printEnv = true;
+                else if (arg == "--unwrap" && index + 2 < args.Length)
+                {
+                    try { Console.WriteLine("wrote " + args[index + 2] + ", " + SelfUnwrap.Unwrap(args[index + 1], args[index + 2]) + " bytes"); return 0; }
+                    catch (Exception error) { Console.Error.WriteLine("FAIL: " + args[index + 1] + ": " + error.Message); return 2; }
+                }
+                else if (arg == "--prepare-eboot" && index + 1 < args.Length)
+                {
+                    try { Console.WriteLine(SelfUnwrap.PrepareEboot(args[index + 1])); return 0; }
+                    catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
+                }
                 else if (arg == "--game" && index + 1 < args.Length) game = args[++index];
                 else if (arg == "--settings" && index + 1 < args.Length) settingsPath = Path.GetFullPath(args[++index]);
                 else if (arg == "--help" || arg == "/?") { Console.WriteLine("PlayroomNative.exe [--play | --prepare] [--game <dump folder>] [--settings <file>]"); return 0; }
@@ -275,9 +289,17 @@ namespace PlayroomNative
             return 0;
         }
 
-        // Headless conversion for RecompLauncher and scripts: runs install.ps1 unattended and reports its steps.
+        // Headless conversion for RecompLauncher and scripts: with the prebuilt runtime of a release package it converts
+        // directly; in the source repository it runs install.ps1 unattended. Either way it prints "progress" lines.
         static int Prepare(Settings settings)
         {
+            if (NativePrepare.Available)
+            {
+                if (string.IsNullOrEmpty(settings["dumpDir"])) { Console.WriteLine("No dump folder: pass --game <folder of your PPSA01325 dump>."); return 1; }
+                return NativePrepare.Run(settings["dumpDir"],
+                    (fraction, text) => Console.WriteLine("progress " + fraction.ToString("0.00", CultureInfo.InvariantCulture) + " " + text),
+                    Console.WriteLine);
+            }
             var installer = Path.Combine(Game.Root, "install.ps1");
             if (!File.Exists(installer)) { Console.WriteLine("install.ps1 is missing beside PlayroomNative.exe."); return 1; }
             var problem = string.IsNullOrEmpty(settings["dumpDir"]) ? null : Game.CheckDump(settings["dumpDir"]);
@@ -559,6 +581,7 @@ namespace PlayroomNative
             var problem = Game.CheckDump(settings["dumpDir"]);
             if (problem != null) { MessageBox.Show(this, problem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
             SaveSettings();
+            if (NativePrepare.Available) { ConvertHere(); return; }
             var installer = Path.Combine(Game.Root, "install.ps1");
             if (!File.Exists(installer)) { MessageBox.Show(this, "install.ps1 is missing beside PlayroomNative.exe.", Text); return; }
             // A console window shows the installer's own output; this window waits and refreshes when it ends.
@@ -574,6 +597,35 @@ namespace PlayroomNative
                 process.WaitForExit();
                 BeginInvoke((MethodInvoker)delegate { convert.Enabled = true; RefreshStatus(); });
             }) { IsBackground = true }.Start();
+        }
+
+        // Release package: converts in this process and shows the steps in a small window.
+        void ConvertHere()
+        {
+            var dialog = new Form { Text = "Converting Astro's Playroom", FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false,
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(520, 300), Font = Font };
+            var bar = new ProgressBar { Maximum = 1000 };
+            bar.SetBounds(12, 12, 496, 22);
+            var lines = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
+            lines.SetBounds(12, 44, 496, 210);
+            var done = new Button { Text = "Close", Enabled = false };
+            done.SetBounds(418, 262, 90, 28);
+            done.Click += delegate { dialog.Close(); };
+            dialog.Controls.AddRange(new Control[] { bar, lines, done });
+            Action<string> add = text => dialog.BeginInvoke((MethodInvoker)delegate { lines.AppendText(text + System.Environment.NewLine); });
+            var dump = settings["dumpDir"];
+            new Thread(() =>
+            {
+                int code = NativePrepare.Run(dump, (fraction, text) => dialog.BeginInvoke((MethodInvoker)delegate
+                {
+                    bar.Value = (int)Math.Round(Math.Max(0, Math.Min(1, fraction)) * 1000);
+                    lines.AppendText("> " + text + System.Environment.NewLine);
+                }), add);
+                add(code == 0 ? "Done: press Play." : "The conversion did not finish (see the lines above).");
+                dialog.BeginInvoke((MethodInvoker)delegate { done.Enabled = true; });
+            }) { IsBackground = true }.Start();
+            dialog.ShowDialog(this);
+            RefreshStatus();
         }
 
         void Play()
