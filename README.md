@@ -67,6 +67,11 @@ Tools\play_anykyty.bat                                              # start the 
   the game waits; they are kept in `Output\anykyty\_PipelineCache` when the game is quit normally and prepared
   before the next start, which shortens later freezes. The rest is the game's own level loading (2–3 s for some
   levels in the log, e.g. `jetpack_mini_12_main`). Upstream: [simnJS/AnyPS5#33](https://github.com/simnJS/AnyPS5/issues/33).
+- **World loading is disk-bound.** Profile of entering GPU Jungle (2026-11-29, `Tools/sample_load.ps1`): the game
+  reads about 5.5 GiB in ~9 s through about 108,000 reads of ~53 KiB each, ~650 MB/s, while the CPU is mostly
+  idle. An NVMe drive reaches several GB/s only with large or parallel reads. AnyKyty's Windows `pread`
+  serialises reads per file (a lock around a positioned `ReadFile`), so the game's loads run close to one request
+  at a time. Faster loading needs parallel reads in the runtime (planned investigation).
 - **Frame-rate drops.** The graphics core's execute stage is the limit in busy scenes (CPU Plaza drops to 45–50 fps).
   Upstream plan: [simnJS/AnyPS5#168](https://github.com/simnJS/AnyPS5/issues/168). A variable-refresh display (G-SYNC)
   hides most of these drops; `ANYPS5_VBLANK_HZ=30` locks the game to 30 fps if you prefer a steady rate.
@@ -84,6 +89,7 @@ Tools\play_anykyty.bat                                              # start the 
 | `Tools/check_dump.py` | read-only check of a dump folder |
 | `Tools/prepare_eboot.py` | makes the text-segment tail file-backed for the timestep code cave |
 | `Tools/find_asserts.py`, `Tools/disasm.py` | find the game's assert sites; Capstone disassembly of address ranges |
+| `Tools/sample_load.ps1` | read-only profile of a busy period (per-thread CPU, disk reads, stacks of the busiest threads) |
 | `Tools/sample_stacks.ps1`, `Tools/aggregate_stacks.py` | read-only call-stack sampler for a thread of the running game, and its report |
 | `Source/patches/PPSA01325.toml` | game patches |
 | `Source/input/anyps5-input.PPSA01325.ini` | PC-style keyboard and mouse profile (see BUILD.md) |

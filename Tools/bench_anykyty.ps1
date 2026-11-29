@@ -56,10 +56,17 @@ while (-not $level) {
 }
 $bootSec = ((Get-Date) - $t0).TotalSeconds
 "level after {0:N0} s: {1}" -f $bootSec, $level
-foreach ($i in 1..2) { Start-Sleep -Seconds 3; Send-Pad 'cross' }   # title menu: CONTINUE
+# Title menu: CONTINUE needs a moment before it accepts input, and entering the game asks for a swipe on the
+# touchpad. Alternate Cross with a left-to-right swipe; extra presses in gameplay are only jumps.
+function Send-Swipe {
+    foreach ($x in 300, 700, 1100, 1500) { Send-Pad "release --touch $x 540 1 1 --hold-ms 150"; Start-Sleep -Milliseconds 120 }
+    Send-Pad 'release --touch 1500 540 1 0 --hold-ms 100'   # ACTIVE 0 lifts the finger
+}
+foreach ($i in 1..6) { Start-Sleep -Seconds 2; Send-Pad 'cross'; Start-Sleep -Seconds 2; Send-Swipe }
 Start-Sleep -Seconds $SettleSec
 
-$sampleStart = [Diagnostics.Stopwatch]::GetTimestamp()
+function Get-SteadyNs { [long]([Diagnostics.Stopwatch]::GetTimestamp() * (1e9 / [Diagnostics.Stopwatch]::Frequency)) }   # same clock as the telemetry t_ns
+$winA = Get-SteadyNs
 $tStart = Get-Date
 $dir = 1
 while (((Get-Date) - $tStart).TotalSeconds -lt $SampleSec) {
@@ -70,6 +77,7 @@ while (((Get-Date) - $tStart).TotalSeconds -lt $SampleSec) {
     $dir = -$dir
 }
 $tEnd = Get-Date
+$winB = Get-SteadyNs
 if (-not $p.HasExited) {
     $p.CloseMainWindow() | Out-Null
     if (-not $p.WaitForExit(30000)) { Write-Warning 'game did not quit within 30 s' }
@@ -78,4 +86,6 @@ Start-Sleep -Seconds 2
 
 # Summary from the flip telemetry and the console log (window = the scripted camera panning).
 "boot {0:N0} s" -f $bootSec
-& python -I "$PSScriptRoot\bench_report.py" $Dir --name $Name --vars $Vars --append "$Root\Logs\bench_anykyty.txt"
+$rep = @("$PSScriptRoot\bench_report.py", $Dir, "--name", $Name, "--window-ns", $winA, $winB, "--append", "$Root\Logs\bench_anykyty.txt")
+if ($Vars) { $rep += @("--vars", $Vars) }   # PowerShell 5.1 drops empty arguments to native programs
+& python -I @rep
