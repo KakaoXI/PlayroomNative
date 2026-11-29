@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.1.3-preview — 2026-11-29
+## v0.1.2-preview — 2026-11-29
 
 - **One-step installer**: `install.ps1` (or double-click `install.bat`) checks Git, Python, CMake and Ninja (offers to
   install only what is missing), finds and checks your dump, builds AnyKyty, downloads the Noto Sans font substitutes
@@ -10,21 +10,12 @@
   DLSS / Reflex as licenses allow); stale mentions of the withdrawn read patch removed.
 - AnyKyty is still unmodified; game patches unchanged.
 
-## 2026-11-29 — v0.1.2 withdrawn
+## Withdrawn read patch — 2026-11-29
 
-- The AnyKyty read patch of v0.1.2 was withdrawn after crashes at start (heap corruption). The project is back
-  to the v0.1.1 state: AnyKyty unmodified. `v0.1.1-preview` is the recommended release.
-
-## v0.1.2-preview — 2026-11-29
-
-- **Faster world loading (first step)**: AnyKyty patch `Source/anykyty-patches/0001-apr-reuse-host-handles-positional-reads.patch`
-  (Windows only). The game loads worlds through the PS5 APR batch-read API; AnyKyty opened and closed the file for
-  every read command and read it in 64 KiB pieces. The patch keeps one host handle per file and reads at an explicit
-  offset in pieces of up to 1 MiB. `Tools/build_anykyty.ps1` applies project patches to the pinned AnyKyty checkout.
-- Measured entering GPU Jungle (same machine, `Tools/sample_load.ps1`): reads 108,288 → 24,235 for the same 5.5 GiB,
-  busy disk time 10 s → 8 s, peak 784 → 878 MB/s. Tester: the freeze is a little lighter but still there.
-  Reads still run one at a time; parallel reads are the next step.
-- Analysis tools: `Tools/sample_load.ps1`, `Tools/play_anykyty_overlay.bat` (performance overlay for videos).
+- An earlier `v0.1.2-preview` added an AnyKyty patch for world loading (one host handle per file, positional reads
+  of up to 1 MiB; reads for entering GPU Jungle 108,288 → 24,235, busy disk time 10 s → 8 s). It crashed at start
+  (heap corruption) and was withdrawn; its release was removed and the version number reused above. AnyKyty is
+  unmodified again.
 
 ## v0.1.1-preview — 2026-11-29
 
