@@ -44,7 +44,7 @@ results from a few sessions, **not a verification of the whole game** and not a 
 | CPU Plaza | playable, about **45–60 fps**, some stutter |
 | GPU Jungle | **60 fps** in several sections, with some drops and microstutter |
 | Cooling Springs | completed (with an earlier runtime; the save carried over) |
-| DualSense | haptic feedback works; adaptive triggers reported working |
+| DualSense | haptic feedback works; adaptive triggers not yet verified |
 | Graphics / audio | no black flashes or audio distortion observed |
 | World loading | a freeze of a few seconds when a world loads; on the second entry into GPU Jungle about 2 s |
 
