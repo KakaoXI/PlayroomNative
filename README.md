@@ -129,9 +129,13 @@ DLSS support is the work of [miomjon](https://github.com/miomjon/PlayroomNative-
 ## Controls
 
 - **DualSense / controllers**: work directly (DualSense haptics included).
-- **Motion (tilt)**: DualSense, DualShock 4 and Switch Pro use their own sensor. Controllers without one (Xbox and
-  others): hold **Back** (View) and move the right stick. Mouse: turn on "Mouse also tilts the controller" and capture
-  the mouse (middle button or F7); "Strength" sets how far it tilts.
+- **Motion (tilt)**: DualSense, DualShock 4 and Switch Pro have a motion sensor and use it. **Xbox controllers (One,
+  Series, 360) and most other pads have none**, so tilting them does nothing: instead, **hold Back** (View / Select)
+  **and push the right stick** the way you would tilt. The pad stays tilted as long as you hold the stick, and you can
+  press L2 / R2 at the same time (zip lines, balancing). Mouse: turn on "Mouse also tilts the controller", capture the
+  mouse (middle button or F7) and move it; it stays tilted until you move it back. "Strength" sets how far it tilts.
+- **Vibration on Xbox and other pads**: the DualSense's fine haptics reach their motors at 30%
+  (`ANYPS5_HAPTICS_RUMBLE`), the game's own rumble at full strength.
 - **Microphone** (blowing in a few places): the Windows default, or the one chosen in the launcher (a headset, a webcam,
   a DualSense on USB). One that is not plugged in when the game starts falls back to the Windows default.
 - **Keyboard and mouse** (PC style):
@@ -182,6 +186,7 @@ The AnyKyty source is used with the project patches in `Source/anykyty-patches/`
 | `0006-playroom-frame-generation.patch` | Optional Streamline Frame Generation with hardware-checked multipliers (by miomjon; not offered yet, see above). |
 | `0007-windows-resource-compiler.patch` | MinGW resource compilation works in Windows paths with spaces (by miomjon). |
 | `0008-cuda-before-guest-arena.patch` | With DLSS or Frame Generation chosen, CUDA (which NVIDIA's DLSS runs on) starts before AnyKyty reserves the guest address space, while the range below 512 GB, where the game maps memory at fixed addresses, is held. Without it `cuInit` fails with out of memory and DLSS never starts. |
+| `0009-held-tilt-trigger-rumble.patch` | Tilt that holds: on pads without a motion sensor, Back + right stick sets the angle (up to `ANYPS5_TILT_MAX_DEGREES`, default 45) and the accelerometer leans with it, so the game sees the controller tilted (zip lines); the mouse holds its tilt the same way. Off a DualSense, audio haptics reach the motors at `ANYPS5_HAPTICS_RUMBLE` percent (default 30), and only vibration effects rumble Xbox triggers, not resistance. |
 
 The build also maps source paths to relative ones (`-ffile-prefix-map`) so the binaries carry no build-machine folder
 names.

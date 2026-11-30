@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.6-preview — 2026-11-30
+
+- **Tilt that works without a DualSense** (`Source/anykyty-patches/0009-held-tilt-trigger-rumble.patch`). Xbox
+  controllers (One, Series, 360) and most other pads have no motion sensor. Holding **Back** and pushing the right
+  stick now sets the controller's angle and keeps it while the stick is held, with the accelerometer leaning too:
+  before, only the turning speed was sent with gravity straight down, so the game saw the pad level again at once
+  (report: the robot on the zip line did not lean). The mouse holds its tilt the same way. Tested with an Xbox One
+  controller and the mouse.
+- **Softer vibration on Xbox and other pads**: the DualSense's audio haptics, which the game plays almost all the
+  time, rumbled their motors hard; off a DualSense they now reach the motors at 30% (`ANYPS5_HAPTICS_RUMBLE`). The
+  game's own rumble keeps full strength, and Xbox triggers vibrate only for vibration effects.
+- Also brings v0.2.5-preview (built, not published on its own): NVIDIA DLSS by @miomjon, DLSS only on NVIDIA RTX,
+  AMD FSR 2 and 3 coming soon, R2 weapons and the jetpack with any controller, microphone choice, and more.
+
 ## v0.2.5-preview — 2026-11-30
 
 - **NVIDIA DLSS Super Resolution** on NVIDIA RTX cards, contributed by [miomjon](https://github.com/miomjon/PlayroomNative-DLSS):
