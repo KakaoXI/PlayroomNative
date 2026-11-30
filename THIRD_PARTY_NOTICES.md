@@ -4,7 +4,8 @@ This repository contains only original code, scripts, documentation and game pat
 downloaded from their official sources by the build scripts and are not stored here.
 
 The Windows release package (`PlayroomNative-<version>-Windows-x64.zip`, made by `Tools/package_release.ps1`)
-redistributes binaries: AnyKyty built unmodified from the commit named in its `SOURCE.txt` (GPL-2.0, with the
+redistributes binaries: AnyKyty built from the commit named in its `SOURCE.txt` with the project's patches from
+`Source/anykyty-patches/` (also in the package's `licenses/anykyty-patches/`; each changed file says so) (GPL-2.0, with the
 third-party components it links, whose license texts are in the package's `licenses/third-party/`), the MinGW-w64
 runtime DLLs (GCC runtime library exception; winpthreads: MIT-style) and the Noto Sans fonts (SIL OFL 1.1). Its
 `SOURCE.txt` names the exact source of each. `Source/launcher/SelfUnwrap.cs` is a C# port of AnyKyty's

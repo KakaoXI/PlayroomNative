@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.2.3-preview — unreleased
+
+- **The "Compiling shaders" box can be hidden**: new setting **Show the "Compiling shaders" notice in game** in the
+  launcher (Advanced) and in RecompLauncher (`compileNotice`, environment `ANYPS5_COMPILE_NOTICE=0`). It hides only
+  the small in-game box shown while new shaders compile; the short stutter it explains stays, and the full-screen
+  progress at startup always shows. This is the first change to AnyKyty itself:
+  `Source/anykyty-patches/0001-compile-notice-switch.patch`, applied by `Tools/build_anykyty.ps1` and carried in the
+  package's `licenses/anykyty-patches/`.
+- **RecompLauncher Big Picture mode starts the game full screen** (`RECOMPLAUNCHER_MODE=bigpicture`) when the window
+  setting is "Windowed", so a controller player never needs F11. Desktop mode and the other window settings are
+  unchanged.
+- README: RecompLauncher and verified-developer badges (light and dark, as RecompLauncher's guide gives them); the
+  game is listed in RecompLauncher.
+
 ## v0.2.2-preview — 2026-11-30
 
 - **Dumps packed as .zar** (ZArchive), which take about 13 GB instead of more than 30 GB

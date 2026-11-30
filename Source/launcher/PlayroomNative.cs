@@ -48,6 +48,7 @@ namespace PlayroomNative
             new[] { "rumble", "100" },               // 0 .. 100 %                   -> ANYPS5_RUMBLE
             new[] { "language", "auto" },            // auto | console language number -> ANYPS5_LANGUAGE
             new[] { "overlay", "0" },                // 0 | 1 | 2                    -> ANYPS5_OVERLAY
+            new[] { "compileNotice", "1" },          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
             new[] { "record", "0" },                 // 1: frame telemetry and session log in Logs\measure_<time>
         };
 
@@ -158,6 +159,9 @@ namespace PlayroomNative
                 case "fullscreen": env["ANYPS5_FULLSCREEN"] = "1"; break;
                 case "borderless": env["ANYPS5_FULLSCREEN"] = "borderless"; break;
             }
+            // RecompLauncher's Big Picture mode (controller, couch, Steam Deck): a window there would need the keyboard (F11).
+            if (!env.ContainsKey("ANYPS5_FULLSCREEN") && System.Environment.GetEnvironmentVariable("RECOMPLAUNCHER_MODE") == "bigpicture")
+                env["ANYPS5_FULLSCREEN"] = "1";
             double fps;
             if (double.TryParse(settings["fpsLimit"], NumberStyles.Float, CultureInfo.InvariantCulture, out fps) && fps >= 0.5)
                 env["ANYPS5_FPS_LIMIT"] = fps.ToString(CultureInfo.InvariantCulture);
@@ -180,6 +184,7 @@ namespace PlayroomNative
             else if (int.TryParse(language, out languageNumber) && languageNumber >= 0 && languageNumber <= 30) env["ANYPS5_LANGUAGE"] = language;
             var overlay = settings["overlay"].Trim();
             if (overlay == "1" || overlay == "2") env["ANYPS5_OVERLAY"] = overlay;
+            if (settings["compileNotice"] == "0") env["ANYPS5_COMPILE_NOTICE"] = "0";
             if (settings["record"] == "1")
             {
                 telemetryDir = System.IO.Path.Combine(LogDir, "measure_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture));
@@ -362,7 +367,8 @@ namespace PlayroomNative
         readonly Label status = new Label();
         readonly ComboBox resolution = new ComboBox(), window = new ComboBox(), fps = new ComboBox(), present = new ComboBox(),
             upscale = new ComboBox(), pipelines = new ComboBox(), language = new ComboBox(), overlay = new ComboBox();
-        readonly CheckBox hdr = new CheckBox(), stretch = new CheckBox(), touchpad = new CheckBox(), record = new CheckBox();
+        readonly CheckBox hdr = new CheckBox(), stretch = new CheckBox(), touchpad = new CheckBox(), record = new CheckBox(),
+            compileNotice = new CheckBox();
         readonly NumericUpDown sensitivity = new NumericUpDown(), rumble = new NumericUpDown();
         readonly TextBox gpu = new TextBox();
         readonly Button play = new Button(), convert = new Button();
@@ -457,7 +463,7 @@ namespace PlayroomNative
             touchpad.Checked = settings["mouseTouchpad"] != "0";
             controls.Controls.Add(touchpad);
 
-            var advanced = Group("Advanced", ref y, 158);
+            var advanced = Group("Advanced", ref y, 186);
             row = 24;
             AddChoice(advanced, "Game language", language, Languages, "language", ref row, false, "Console language the game uses.");
             AddChoice(advanced, "Performance overlay", overlay, Overlays, "overlay", ref row, false, "F10 cycles the overlay in game.");
@@ -472,6 +478,11 @@ namespace PlayroomNative
             record.SetBounds(330, row + 1, 220, 22);
             record.Checked = settings["record"] == "1";
             advanced.Controls.Add(record);
+            compileNotice.Text = "Show the \"Compiling shaders\" notice in game";
+            compileNotice.SetBounds(12, row + 30, 400, 22);
+            compileNotice.Checked = settings["compileNotice"] != "0";
+            advanced.Controls.Add(compileNotice);
+            tips.SetToolTip(compileNotice, "The small box in a corner while new shaders compile. Hiding it does not remove the short stutter it explains. The progress screen at startup always shows.");
 
             play.Text = "Play";
             play.Font = new Font(Font.FontFamily, 11f, FontStyle.Bold);
@@ -564,6 +575,7 @@ namespace PlayroomNative
             settings["pipelines"] = ChoiceValue(pipelines);
             settings["gpu"] = gpu.Text.Trim();
             settings["record"] = record.Checked ? "1" : "0";
+            settings["compileNotice"] = compileNotice.Checked ? "1" : "0";
         }
 
         void SaveSettings()

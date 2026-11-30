@@ -175,6 +175,17 @@
         { "label": "Always wait (no missing objects)", "set": { "pipelines": "0" } }
       ],
       "defaults": { "pipelines": "default" }
+    },
+    {
+      "id": "compilenotice",
+      "label": "\"Compiling shaders\" notice",
+      "help": "The small box in a corner while new shaders compile. Hiding it does not remove the short stutter it explains; the progress screen at startup always shows.",
+      "group": "Advanced",
+      "choices": [
+        { "label": "Show", "set": { "compileNotice": "1" } },
+        { "label": "Hide", "set": { "compileNotice": "0" } }
+      ],
+      "defaults": { "compileNotice": "1" }
     }
   ],
   "groups": [{ "id": "Advanced", "advanced": true }],

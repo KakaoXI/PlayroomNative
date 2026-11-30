@@ -26,7 +26,13 @@ foreach ($need in "$B\core\relinker\relinker.exe", "$B\core\libs\libs\libkernel.
 }
 $commit = (& git -C $Src rev-parse HEAD).Trim()
 $own = (& git -C $Root rev-parse HEAD).Trim()
-if (& git -C $Src status --porcelain --untracked-files=no) { throw 'the AnyKyty checkout has local changes: the package must match the pinned commit' }
+# The AnyKyty checkout may differ from the pinned commit only by the project's patches (Source\anykyty-patches).
+$patches = @(Get-ChildItem "$Root\Source\anykyty-patches\*.patch" -ErrorAction SilentlyContinue | Sort-Object Name)
+$patched = @($patches | ForEach-Object { Select-String -Path $_.FullName -Pattern '^\+\+\+ b/(.+)$' | ForEach-Object { $_.Matches[0].Groups[1].Value.Trim() } })
+$changed = @(& git -C $Src diff --name-only HEAD)
+$stray = @($changed | Where-Object { $_ -notin $patched })
+if ($stray) { $stray; throw 'the AnyKyty checkout has changes that are not in Source\anykyty-patches: the package must match the pinned commit and those patches' }
+if (@($patched | Where-Object { $_ -notin $changed })) { throw 'an AnyKyty patch is not applied: build AnyKyty first (Tools\build_anykyty.ps1)' }
 
 powershell -NoProfile -ExecutionPolicy Bypass -File "$Root\Tools\build_launcher.ps1" | Out-Host
 if (Test-Path $stage) { Remove-Item -Recurse -Force $stage }
@@ -45,6 +51,10 @@ if ($LASTEXITCODE -ne 0) { throw 'font download failed' }
 
 # Licenses: AnyKyty itself, every third-party component in its tree, the MinGW runtime and the fonts.
 Copy-Item "$Src\LICENSE" "$stage\licenses\AnyKyty-LICENSE.txt"
+if ($patches.Count) {   # the changes made to AnyKyty, as GPL-2.0 section 2 asks
+    New-Item -ItemType Directory -Force "$stage\licenses\anykyty-patches" | Out-Null
+    $patches | Copy-Item -Destination "$stage\licenses\anykyty-patches\"
+}
 Copy-Item "$Root\Source\package\licenses\*" "$stage\licenses\"
 Get-ChildItem "$Src\3rdparty" -Directory | ForEach-Object {
     $files = @(Get-ChildItem $_.FullName -File | Where-Object { $_.Name -match '^(license|licence|copying|copyright|notice)' })
@@ -80,7 +90,8 @@ PlayroomNative (PlayroomNative.exe, patches, input profile): https://github.com/
   commit $own
 
 AnyKyty (runtime\relinker.exe, runtime\libs\*): https://github.com/simnJS/AnyPS5 (branch AnyKyty)
-  commit $commit, built unmodified with its submodules; build script: Tools/build_anykyty.ps1 in PlayroomNative.
+  commit $commit with its submodules, $(if ($patches.Count) { "plus the PlayroomNative patches in licenses\anykyty-patches ($($patches.Name -join ', '))" } else { 'unmodified' });
+  build script: Tools/build_anykyty.ps1 in PlayroomNative.
   FFmpeg static libraries used by that build: https://github.com/KytyPS5/ext-ffmpeg-core/releases/tag/9ac4cfd195f1
 
 MinGW-w64 runtime DLLs (libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll): WinLibs GCC 15.2.0 UCRT r7,

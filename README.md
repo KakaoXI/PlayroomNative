@@ -1,7 +1,7 @@
 # PlayroomNative — Astro's Playroom (PPSA01325) on Windows with AnyKyty
 
-[![Get it on RecompLauncher](https://recomplauncher.com/assets/press/launcher/badge-dark.svg)](https://recomplauncher.com/game/playroomnative)
-[![Verified developer on RecompStore](https://recompstore.com/assets/press/verified-dark.svg)](https://recompstore.com/dev/kakaoxi)
+<a href="https://recomplauncher.com/game/playroomnative"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+<a href="https://recompstore.com/dev/kakaoxi"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recompstore.com/assets/press/verified-light.svg"><img alt="Verified developer on RecompStore" src="https://recompstore.com/assets/press/verified-dark.svg" height="48"></picture></a>
 
 An unofficial Windows port of **Astro's Playroom** (PS5, 2020, title ID `PPSA01325`, version `01.905.000`), built on
 your PC from your **own decrypted dump** with [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty). It comes with
@@ -50,7 +50,7 @@ The first install takes 10–30 minutes and about 15 GB. Details and the manual 
 |---|---|
 | `PlayroomNative.exe` | the launcher: settings window, Convert, Play (also `--prepare` / `--play` for RecompLauncher and scripts) |
 | `recomplauncher.json` | how RecompLauncher sets the game up, starts it and shows its settings |
-| `runtime\relinker.exe`, `runtime\libs\` | AnyKyty built unmodified from the commit in `SOURCE.txt`: the relinker and the PS5 system libraries with the Kyty graphics core (GPL-2.0), plus the MinGW runtime DLLs |
+| `runtime\relinker.exe`, `runtime\libs\` | AnyKyty built from the commit in `SOURCE.txt` with the project patches in `licenses\anykyty-patches\`: the relinker and the PS5 system libraries with the Kyty graphics core (GPL-2.0), plus the MinGW runtime DLLs |
 | `runtime\zarextract.exe` | reads `eboot.bin`, `sce_module` and `sce_sys` out of a dump packed as `.zar` (AnyKyty's ZArchive and zstd libraries) |
 | `runtime\patches\`, `runtime\input\` | the game patches ([PATCHES.md](PATCHES.md)) and the keyboard/mouse profile |
 | `runtime\fonts\` | Noto Sans substitutes for the console's system fonts (SIL OFL 1.1) |
@@ -94,7 +94,7 @@ refuses a zip that contains game files or folder names of the machine that built
 | Game | dump folder, Convert / Update |
 | Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscaling (FSR 1, CMAA2, sharpening), HDR, stretch |
 | Controls | mouse camera speed, touchpad swipe with the mouse, vibration strength |
-| Advanced | game language, performance overlay, shader-compiling mode, GPU, frame-time recording |
+| Advanced | game language, performance overlay, shader-compiling mode, GPU, frame-time recording, "Compiling shaders" notice on/off |
 
 Buttons: **Play**, **Saves**, **Logs**. Command line and every option: [BUILD.md](BUILD.md#launcher-playroomnativeexe).
 
@@ -135,9 +135,15 @@ On top of a pinned AnyKyty, this project adds:
 | License | GPL-2.0 |
 | What it combines | the [AnyPS5](https://github.com/boykopovar/AnyPS5) relinker and system libraries, and the Kyty graphics core ([KytyPS5](https://github.com/KytyPS5/KytyPS5)) in pipelined threads |
 
-The AnyKyty source is used unmodified. The build only maps source paths to relative ones (`-ffile-prefix-map`) so the
-binaries carry no build-machine folder names. `Tools/build_anykyty.ps1` can apply project patches from
-`Source/anykyty-patches/`; there are none at present.
+The AnyKyty source is used as published plus the small project patches in `Source/anykyty-patches/`, which
+`Tools/build_anykyty.ps1` applies in order and the release package carries in `licenses/anykyty-patches/`:
+
+| Patch | Change |
+|---|---|
+| `0001-compile-notice-switch.patch` | `ANYPS5_COMPILE_NOTICE=0` hides the small in-game "Compiling shaders" box (launcher: **Show the "Compiling shaders" notice in game**). The full-screen progress at startup stays. |
+
+The build also maps source paths to relative ones (`-ffile-prefix-map`) so the binaries carry no build-machine folder
+names.
 
 ## Status (preliminary)
 
