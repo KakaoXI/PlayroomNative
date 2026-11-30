@@ -5,7 +5,12 @@
 
 An unofficial Windows port of **Astro's Playroom** (PS5, 2020, title ID `PPSA01325`, version `01.905.000`), built on
 your PC from your **own decrypted dump** with [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty). It comes with
-a settings launcher, PC keyboard and mouse controls and DualSense support.
+a settings launcher, PC keyboard and mouse controls, DualSense support and **NVIDIA DLSS** on RTX cards.
+
+> **NVIDIA DLSS support was contributed by [@miomjon](https://github.com/miomjon)**
+> ([PlayroomNative-DLSS](https://github.com/miomjon/PlayroomNative-DLSS)): DLSS Super Resolution in place of the
+> game's own TAA, fed with the game's motion vectors and depth, with the HUD and the map kept at full resolution.
+> Thank you! AMD FSR 2 and 3, for every graphics card, are coming soon.
 
 > **No game files are in this repository or in its releases**: no executable of the game, assets, shaders, keys,
 > saves or firmware. You need your own legally obtained, decrypted dump of the game: a folder with `eboot.bin`,
