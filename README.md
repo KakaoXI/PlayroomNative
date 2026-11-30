@@ -44,6 +44,21 @@ Git and Python and installs only what is missing, asking first. Then it:
 
 The first install takes 10–30 minutes and about 15 GB. Details and the manual steps: [BUILD.md](BUILD.md).
 
+### Checking your copy
+
+Your dump is checked before anything is converted, so a wrong copy is refused with a one-line reason instead of
+crashing later:
+
+| Who checks | What | When it fails |
+|---|---|---|
+| RecompLauncher (`inputs` → `check` in `recomplauncher.json`) | the folder has `eboot.bin`, and its title ID is `PPSA01325` | another game's copy is refused with the ID it has |
+| `PlayroomNative.exe` (window, `--prepare`, also inside a `.zar`) | `sce_sys\param.json` is readable, its title ID is `PPSA01325` and its `contentVersion` is `01.905.000` | "This is not Astro's Playroom (PPSA01325)." or "Version … found; only 01.905.000 is supported." |
+| The conversion | `eboot.bin` is a decrypted executable the relinker can read | the conversion stops and the log says why |
+
+RecompLauncher's "verified copy" badge (`dumps`) is not used: it compares the CRC32 of a single disc image with
+[Redump](http://redump.org), and a PS5 dump is a folder of thousands of files with no Redump entry. Its values must
+never be guessed, so a copy is checked by title ID and version instead.
+
 ## What the release package contains
 
 | In the zip | What it is |

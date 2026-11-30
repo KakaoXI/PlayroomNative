@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.3-preview — unreleased
+## v0.2.3-preview — 2026-11-30
 
 - **The "Compiling shaders" box can be hidden**: new setting **Show the "Compiling shaders" notice in game** in the
   launcher (Advanced) and in RecompLauncher (`compileNotice`, environment `ANYPS5_COMPILE_NOTICE=0`). It hides only
@@ -13,6 +13,8 @@
   unchanged.
 - README: RecompLauncher and verified-developer badges (light and dark, as RecompLauncher's guide gives them); the
   game is listed in RecompLauncher.
+- README: "Checking your copy" explains what RecompLauncher, PlayroomNative.exe and the conversion check, and why
+  RecompLauncher's verified-copy badge (`dumps`, a Redump CRC32 of one disc image) does not apply to a PS5 dump folder.
 
 ## v0.2.2-preview — 2026-11-30
 
