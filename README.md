@@ -1,5 +1,8 @@
 # PlayroomNative — Astro's Playroom (PPSA01325) on Windows with AnyKyty
 
+[![Get it on RecompLauncher](https://recomplauncher.com/assets/press/launcher/badge-dark.svg)](https://recomplauncher.com/game/playroomnative)
+[![Verified developer on RecompStore](https://recompstore.com/assets/press/verified-dark.svg)](https://recompstore.com/dev/kakaoxi)
+
 An unofficial Windows port of **Astro's Playroom** (PS5, 2020, title ID `PPSA01325`, version `01.905.000`), built on
 your PC from your **own decrypted dump** with [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty). It comes with
 a settings launcher, PC keyboard and mouse controls and DualSense support.
@@ -25,7 +28,8 @@ Vulkan 1.3 are needed.
 
 The package includes a [`recomplauncher.json`](Source/package/recomplauncher.json), so
 [RecompLauncher](https://recomplauncher.com) can install it from the releases, ask for your dump, convert it, show the
-settings on the game's page and keep it up to date. The game is not listed in RecompLauncher yet.
+settings on the game's page and keep it up to date. Get it from its
+[RecompLauncher page](https://recomplauncher.com/game/playroomnative).
 
 ### 3. From source
 
@@ -177,7 +181,7 @@ few sessions, **not a verification of the whole game** and not a benchmark.
 The goal is a complete, polished unofficial PC port, not only a technical demonstration.
 
 1. ~~One-step install, settings launcher, release package, automatic release builds~~ (v0.1.2–v0.2.1).
-2. **RecompLauncher listing** once the package is tested.
+2. ~~RecompLauncher listing~~ ([game page](https://recomplauncher.com/game/playroomnative)).
 3. **Stability and native performance**: shorter world-load freezes, fewer stutters at 4K / 60 fps.
 4. **Upscaling and frame generation**: AMD FSR (MIT license) first, then NVIDIA DLSS and Reflex where their licenses
    allow it alongside GPL-2.0 code.
