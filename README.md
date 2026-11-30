@@ -108,7 +108,7 @@ refuses a zip that contains game files or folder names of the machine that built
 |---|---|
 | Game | dump folder, Convert / Update |
 | Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscaling (FSR 1, CMAA2, sharpening), HDR, stretch |
-| Controls | mouse camera speed, touchpad swipe with the mouse, vibration strength |
+| Controls | mouse camera speed, touchpad swipe with the mouse (free cursor, or a held key), vibration strength, motion with the mouse (with its strength) or any controller, microphone |
 | Advanced | game language, performance overlay, shader-compiling mode, GPU, frame-time recording, "Compiling shaders" notice on/off |
 
 Buttons: **Play**, **Saves**, **Logs**. Command line and every option: [BUILD.md](BUILD.md#launcher-playroomnativeexe).
@@ -116,10 +116,16 @@ Buttons: **Play**, **Saves**, **Logs**. Command line and every option: [BUILD.md
 ## Controls
 
 - **DualSense / controllers**: work directly (DualSense haptics included).
+- **Motion (tilt)**: DualSense, DualShock 4 and Switch Pro use their own sensor. Controllers without one (Xbox and
+  others): hold **Back** (View) and move the right stick. Mouse: turn on "Mouse also tilts the controller" and capture
+  the mouse (middle button or F7); "Strength" sets how far it tilts.
+- **Microphone** (blowing in a few places): the Windows default, or the one chosen in the launcher (a headset, a webcam,
+  a DualSense on USB). One that is not plugged in when the game starts falls back to the Windows default.
 - **Keyboard and mouse** (PC style):
   - WASD to move, Space to jump, left mouse button to punch.
   - Press the **middle mouse button** (or F7) to use the mouse as the camera.
-  - With the cursor free, hold the left mouse button and drag to swipe the touchpad.
+  - With the cursor free, hold the left mouse button and drag to swipe the touchpad. With the mouse captured, hold
+    **Left Alt** (the launcher's "Touchpad key") and move the mouse.
   - F11 for fullscreen, F10 for the performance overlay.
   - Full table: [BUILD.md](BUILD.md#keyboard-and-mouse).
 
@@ -156,6 +162,9 @@ The AnyKyty source is used as published plus the small project patches in `Sourc
 | Patch | Change |
 |---|---|
 | `0001-compile-notice-switch.patch` | `ANYPS5_COMPILE_NOTICE=0` hides the small in-game "Compiling shaders" box (launcher: **Show the "Compiling shaders" notice in game**). The full-screen progress at startup stays. |
+| `0002-stick-gyro.patch` | `ANYPS5_STICK_GYRO=1`: on a controller without motion sensors, Back held with the right stick moved turns the motion sensor (`ANYPS5_STICK_GYRO_SPEED` rad/s at full tilt, default 3) instead of the camera. Back alone still presses the touchpad. |
+| `0003-mouse-gyro-scale-touch-key.patch` | `ANYPS5_MOUSE_GYRO_SCALE` scales the mouse tilt (launcher: **Strength**, default 0.5). `ANYPS5_MOUSE_TOUCH_KEY` (a key such as `Left Alt`, or `Mouse X1` / `Mouse X2`) held with the mouse captured puts a finger on the touchpad and moves it with the mouse instead of the camera (`ANYPS5_MOUSE_TOUCH_SPEED` touchpad units per count, default 2). |
+| `0004-trigger-state-without-dualsense.patch` | Without a DualSense trigger report (DualShock 4, Xbox and other pads, keyboard), the adaptive-trigger state the game asks for (`scePadGetTriggerEffectState`) is worked out from the trigger's travel and the effect the game set, instead of always "off". Fixes the minigun on R2 that aimed but never fired. |
 
 The build also maps source paths to relative ones (`-ffile-prefix-map`) so the binaries carry no build-machine folder
 names.

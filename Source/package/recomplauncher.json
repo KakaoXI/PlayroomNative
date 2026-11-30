@@ -122,6 +122,51 @@
       "defaults": { "mouseTouchpad": "1" }
     },
     {
+      "id": "stickgyro",
+      "label": "Motion with any controller",
+      "help": "Controllers without motion sensors (Xbox and others): hold Back (View) and move the right stick to tilt. DualSense, DualShock 4 and Switch Pro use their own sensor.",
+      "group": "Controls",
+      "choices": [
+        { "label": "On", "set": { "stickGyro": "1" } },
+        { "label": "Off", "set": { "stickGyro": "0" } }
+      ],
+      "defaults": { "stickGyro": "1" }
+    },
+    {
+      "id": "mousegyro",
+      "label": "Motion with the mouse",
+      "help": "While the mouse is the camera (middle button or F7), moving it also tilts the controller, for the motion sections.",
+      "group": "Controls",
+      "choices": [
+        { "label": "Off", "set": { "mouseGyro": "0" } },
+        { "label": "On", "set": { "mouseGyro": "1" } }
+      ],
+      "defaults": { "mouseGyro": "0" }
+    },
+    {
+      "id": "mousegyroscale",
+      "label": "Mouse tilt strength",
+      "help": "How far the mouse tilts the controller when motion with the mouse is on: 1 is the full scale, lower is gentler.",
+      "group": "Controls",
+      "slider": { "key": "mouseGyroScale", "min": 0.1, "max": 3, "step": 0.1, "format": "%.1f" },
+      "defaults": { "mouseGyroScale": "0.5" }
+    },
+    {
+      "id": "touchkey",
+      "label": "Touchpad key",
+      "help": "With the mouse captured (middle button or F7), hold this key and move the mouse to swipe the touchpad.",
+      "group": "Controls",
+      "choices": [
+        { "label": "Left Alt", "set": { "touchKey": "Left Alt" } },
+        { "label": "Left Ctrl", "set": { "touchKey": "Left Ctrl" } },
+        { "label": "Caps Lock", "set": { "touchKey": "CapsLock" } },
+        { "label": "Mouse side button (back)", "set": { "touchKey": "Mouse X1" } },
+        { "label": "Mouse side button (forward)", "set": { "touchKey": "Mouse X2" } },
+        { "label": "Off", "set": { "touchKey": "off" } }
+      ],
+      "defaults": { "touchKey": "Left Alt" }
+    },
+    {
       "id": "vibration",
       "label": "Vibration strength",
       "help": "Controller vibration and haptics in percent (100 = as the game asks).",

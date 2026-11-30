@@ -1,5 +1,29 @@
 # Changelog
 
+## v0.2.4-preview — 2026-11-30
+
+- **Fix: R2 weapons with controllers other than the DualSense** (report: the minigun aimed but never fired, with two
+  different pads). The game asks for the DualSense's adaptive-trigger state ("fired" once the trigger passes the
+  weapon's break point); only a real DualSense reported it, every other pad and the keyboard always said "off". It is
+  now worked out from the trigger's travel and the effect the game set
+  (`Source/anykyty-patches/0004-trigger-state-without-dualsense.patch`). A DualSense still reports its own.
+- **Motion with any controller**: on controllers without motion sensors (Xbox and others), hold **Back** (View) and
+  move the right stick to tilt, as in other PC ports (`Source/anykyty-patches/0002-stick-gyro.patch`,
+  `ANYPS5_STICK_GYRO=1`, on by default). Back alone still presses the touchpad; DualSense, DualShock 4 and Switch Pro
+  keep their own sensor.
+- **Motion with the mouse**: new option (off by default) that makes the captured mouse also tilt the controller, with
+  AnyKyty's own `ANYPS5_MOUSE_GYRO`, and a **Strength** setting (default 0.5, tester: full scale was too sensitive;
+  `ANYPS5_MOUSE_GYRO_SCALE`, `Source/anykyty-patches/0003-mouse-gyro-scale-touch-key.patch`).
+- **Touchpad swipes with the mouse captured**: hold the **Touchpad key** (Left Alt by default; Left Ctrl, Caps Lock or a
+  mouse side button in the launcher) and move the mouse; the camera stays still meanwhile (`ANYPS5_MOUSE_TOUCH_KEY`,
+  same patch). The free-cursor left-button drag works as before.
+- **Microphone choice** in the launcher: the Windows default, or any microphone plugged into the PC (headset, webcam,
+  DualSense on USB), passed as `ANYPS5_AUDIO_IN_DEVICE`. One that is missing when the game starts falls back to the
+  Windows default.
+- RecompLauncher: settings for motion with any controller and with the mouse, its strength, and the touchpad key.
+- Also brings the v0.2.3-preview changes, which were built but not published on their own: the "Compiling shaders"
+  notice can be hidden, Big Picture mode starts full screen, and the README explains how your copy is checked.
+
 ## v0.2.3-preview — 2026-11-30
 
 - **The "Compiling shaders" box can be hidden**: new setting **Show the "Compiling shaders" notice in game** in the

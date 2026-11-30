@@ -45,6 +45,11 @@ namespace PlayroomNative
             new[] { "gpu", "" },                     // part of a GPU name, empty = automatic -> ANYPS5_GPU
             new[] { "mouseSensitivity", "4" },       // 0.1 .. 10, written into the keyboard/mouse profile
             new[] { "mouseTouchpad", "1" },          // 1: left-drag with a free cursor swipes the touchpad
+            new[] { "mouseGyro", "0" },              // 1: the captured mouse also turns the motion sensor -> ANYPS5_MOUSE_GYRO
+            new[] { "mouseGyroScale", "0.5" },       // 0.1 .. 3, strength of that tilt   -> ANYPS5_MOUSE_GYRO_SCALE
+            new[] { "touchKey", "Left Alt" },        // held with the mouse captured: the mouse swipes the touchpad -> ANYPS5_MOUSE_TOUCH_KEY
+            new[] { "stickGyro", "1" },              // 1: pads without motion sensors: Back + right stick turns it -> ANYPS5_STICK_GYRO
+            new[] { "microphone", "" },              // empty: Windows default; else a capture device name -> ANYPS5_AUDIO_IN_DEVICE
             new[] { "rumble", "100" },               // 0 .. 100 %                   -> ANYPS5_RUMBLE
             new[] { "language", "auto" },            // auto | console language number -> ANYPS5_LANGUAGE
             new[] { "overlay", "0" },                // 0 | 1 | 2                    -> ANYPS5_OVERLAY
@@ -176,6 +181,16 @@ namespace PlayroomNative
             if (pipelines == "0" || pipelines == "1" || pipelines == "2") env["KYTY_ASYNC_PIPELINES"] = pipelines;
             if (!string.IsNullOrWhiteSpace(settings["gpu"])) env["ANYPS5_GPU"] = settings["gpu"].Trim();
             env["ANYPS5_MOUSE_TOUCHPAD"] = settings["mouseTouchpad"] == "0" ? "0" : "1";
+            if (settings["mouseGyro"] == "1") env["ANYPS5_MOUSE_GYRO"] = "1";
+            double gyroScale;
+            if (double.TryParse(settings["mouseGyroScale"], NumberStyles.Float, CultureInfo.InvariantCulture, out gyroScale) && gyroScale > 0)
+                env["ANYPS5_MOUSE_GYRO_SCALE"] = Math.Max(0.1, Math.Min(3.0, gyroScale)).ToString("0.0#", CultureInfo.InvariantCulture);
+            var touchKey = settings["touchKey"].Trim();
+            if (touchKey.Length > 0 && touchKey != "off") env["ANYPS5_MOUSE_TOUCH_KEY"] = touchKey;
+            if (settings["stickGyro"] != "0") env["ANYPS5_STICK_GYRO"] = "1";
+            // A microphone that is not plugged in now would leave the game without one: use the Windows default then.
+            var microphone = settings["microphone"].Trim();
+            if (microphone.Length > 0 && Microphones.Names().Contains(microphone)) env["ANYPS5_AUDIO_IN_DEVICE"] = microphone;
             int rumble;
             if (int.TryParse(settings["rumble"], out rumble) && rumble >= 0 && rumble < 100) env["ANYPS5_RUMBLE"] = rumble.ToString();
             var language = settings["language"].Trim().ToLowerInvariant();
@@ -366,10 +381,10 @@ namespace PlayroomNative
         readonly TextBox dumpBox = new TextBox();
         readonly Label status = new Label();
         readonly ComboBox resolution = new ComboBox(), window = new ComboBox(), fps = new ComboBox(), present = new ComboBox(),
-            upscale = new ComboBox(), pipelines = new ComboBox(), language = new ComboBox(), overlay = new ComboBox();
+            upscale = new ComboBox(), pipelines = new ComboBox(), language = new ComboBox(), overlay = new ComboBox(), microphone = new ComboBox(), touchKey = new ComboBox();
         readonly CheckBox hdr = new CheckBox(), stretch = new CheckBox(), touchpad = new CheckBox(), record = new CheckBox(),
-            compileNotice = new CheckBox();
-        readonly NumericUpDown sensitivity = new NumericUpDown(), rumble = new NumericUpDown();
+            compileNotice = new CheckBox(), mouseGyro = new CheckBox(), stickGyro = new CheckBox();
+        readonly NumericUpDown sensitivity = new NumericUpDown(), rumble = new NumericUpDown(), gyroScale = new NumericUpDown();
         readonly TextBox gpu = new TextBox();
         readonly Button play = new Button(), convert = new Button();
         readonly ToolTip tips = new ToolTip();
@@ -388,6 +403,8 @@ namespace PlayroomNative
             new[] { "7", "Portuguese (Portugal)" }, new[] { "17", "Portuguese (Brazil)" }, new[] { "6", "Dutch" }, new[] { "8", "Russian" },
             new[] { "16", "Polish" }, new[] { "0", "Japanese" }, new[] { "9", "Korean" }, new[] { "11", "Chinese (Simplified)" },
             new[] { "10", "Chinese (Traditional)" } };
+        static readonly string[][] TouchKeys = { new[] { "Left Alt", "Left Alt" }, new[] { "Left Ctrl", "Left Ctrl" }, new[] { "CapsLock", "Caps Lock" },
+            new[] { "Mouse X1", "Mouse side button (back)" }, new[] { "Mouse X2", "Mouse side button (forward)" }, new[] { "off", "Off" } };
         static readonly string[][] Overlays = { new[] { "0", "Off (F10 shows it)" }, new[] { "1", "FPS page" }, new[] { "2", "Detailed page" } };
 
         public LauncherForm(Settings settings)
@@ -441,7 +458,7 @@ namespace PlayroomNative
             stretch.Checked = settings["stretch"] == "1";
             graphics.Controls.Add(stretch);
 
-            var controls = Group("Controls", ref y, 86);
+            var controls = Group("Controls", ref y, 200);
             AddLabel(controls, "Mouse speed", 24);
             sensitivity.SetBounds(160, 21, 70, 23);
             sensitivity.DecimalPlaces = 1;
@@ -462,6 +479,37 @@ namespace PlayroomNative
             touchpad.SetBounds(12, 54, 420, 22);
             touchpad.Checked = settings["mouseTouchpad"] != "0";
             controls.Controls.Add(touchpad);
+            mouseGyro.Text = "Mouse also tilts the controller (motion sections, mouse captured)";
+            mouseGyro.SetBounds(12, 80, 380, 22);
+            AddLabel(controls, "Strength", 83, 400);
+            gyroScale.SetBounds(460, 80, 60, 23);
+            gyroScale.DecimalPlaces = 1;
+            gyroScale.Increment = 0.1m;
+            gyroScale.Minimum = 0.1m;
+            gyroScale.Maximum = 3m;
+            gyroScale.Value = Clamp(settings["mouseGyroScale"], 0.1m, 3m, 0.5m);
+            controls.Controls.Add(gyroScale);
+            tips.SetToolTip(gyroScale, "How far the mouse tilts the controller: 1 is AnyKyty's own scale, lower is gentler.");
+            mouseGyro.Checked = settings["mouseGyro"] == "1";
+            controls.Controls.Add(mouseGyro);
+            tips.SetToolTip(mouseGyro, "While the mouse is the camera (middle button or F7), moving it also turns the controller's motion sensor.");
+            stickGyro.Text = "Pads without motion sensors: hold Back + right stick to tilt";
+            stickGyro.SetBounds(12, 106, 500, 22);
+            stickGyro.Checked = settings["stickGyro"] != "0";
+            controls.Controls.Add(stickGyro);
+            tips.SetToolTip(stickGyro, "Xbox and other pads: Back (View) held with the right stick turns the motion sensor instead of the camera. DualSense, DualShock 4 and Switch Pro use their own sensor.");
+            int touchRow = 165;
+            AddLabel(controls, "Microphone", 138);
+            microphone.SetBounds(160, 135, 370, 23);
+            microphone.DropDownStyle = ComboBoxStyle.DropDownList;
+            microphone.Items.Add("Windows default");
+            foreach (var name in Microphones.Names()) microphone.Items.Add(name);
+            if (settings["microphone"].Length > 0 && !microphone.Items.Contains(settings["microphone"])) microphone.Items.Add(settings["microphone"]);
+            microphone.SelectedIndex = settings["microphone"].Length > 0 ? microphone.Items.IndexOf(settings["microphone"]) : 0;
+            controls.Controls.Add(microphone);
+            AddChoice(controls, "Touchpad key", touchKey, TouchKeys, "touchKey", ref touchRow, false,
+                "With the mouse captured (middle button or F7), hold this key and move the mouse to swipe the touchpad.");
+            tips.SetToolTip(microphone, "The game asks you to blow into the microphone in a few places. A DualSense on USB is a microphone too. One that is not plugged in when the game starts falls back to the Windows default.");
 
             var advanced = Group("Advanced", ref y, 186);
             row = 24;
@@ -569,6 +617,11 @@ namespace PlayroomNative
             settings["stretch"] = stretch.Checked ? "1" : "0";
             settings["mouseSensitivity"] = sensitivity.Value.ToString("0.0", CultureInfo.InvariantCulture);
             settings["mouseTouchpad"] = touchpad.Checked ? "1" : "0";
+            settings["mouseGyro"] = mouseGyro.Checked ? "1" : "0";
+            settings["mouseGyroScale"] = gyroScale.Value.ToString("0.0", CultureInfo.InvariantCulture);
+            settings["touchKey"] = ChoiceValue(touchKey);
+            settings["stickGyro"] = stickGyro.Checked ? "1" : "0";
+            settings["microphone"] = microphone.SelectedIndex > 0 ? (string)microphone.SelectedItem : "";
             settings["rumble"] = ((int)rumble.Value).ToString(CultureInfo.InvariantCulture);
             settings["language"] = ChoiceValue(language);
             settings["overlay"] = ChoiceValue(overlay);
