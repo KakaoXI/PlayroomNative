@@ -75,7 +75,9 @@ powershell -File Tools\build_anykyty.ps1 -Setup -DownloadToolchain
   built by that repository's GitHub Actions) and checks its SHA-256 before use.
 - Later builds: `powershell -File Tools\build_anykyty.ps1`. Log: `Logs\anykyty_build.log`.
 
-### Frame Generation build
+### Frame Generation build (experimental, not offered in the launcher)
+
+NVIDIA Frame Generation does not start in AnyKyty yet (`NGX create feature failed 0xbad0000b`), so the launcher keeps it off; `PLAYROOM_FRAME_GENERATION_EXPERIMENTAL=1` lets you try it.
 
 Extract [NVIDIA Streamline SDK 2.14.1](https://github.com/NVIDIA-RTX/Streamline/releases/tag/v2.14.1) and pass its root directory, which contains `include\sl.h`, to the build script.
 
@@ -130,7 +132,7 @@ Tools\play_anykyty.bat
 
 `PlayroomNative.exe` (built by `install.ps1`, or by `Toolsuild_launcher.ps1` with the C# compiler that ships with
 Windows) is a small settings window: dump folder and Convert / Update, resolution, window mode, frame-rate limit,
-VSync, upscale type, DLSS mode, Frame Generation, output filter (FSR 1, CMAA2, sharpening), HDR, mouse speed, touchpad swipe, vibration, game language, performance
+VSync, upscale type, DLSS mode, output filter (FSR 1, CMAA2, sharpening), HDR, mouse speed, touchpad swipe, vibration, game language, performance
 overlay, shader-compiling mode, GPU choice and frame-time recording, plus Play, Saves and Logs. The settings are kept
 in `PlayroomNative.settings.json` beside it, a flat JSON file you can also edit by hand; each one becomes an
 AnyKyty environment variable (see AnyKyty's [settings](https://github.com/simnJS/AnyPS5/blob/AnyKyty/docs/user/ANYKYTY.md#settings)),
@@ -140,7 +142,7 @@ The launcher stores `upscaleType` as `original` or `dlss` and passes it to the g
 When DLSS is selected, it also passes `dlssMode` as `PLAYROOM_DLSS_MODE` (`quality`, `balanced`, `performance`, or `ultra-performance`).
 Existing settings files default to the game's original TAA and the Quality DLSS mode. The existing `resolution` and `upscale` keys continue to control output resolution and the presentation filter respectively.
 
-The launcher passes `frameGeneration` as `PLAYROOM_FRAME_GENERATION` (`off`, `2x`, `3x`, `4x`, `5x`, or `6x`). It defaults to Off and works independently of the upscaler. The runtime checks the supported multiplier and logs the one in use. Put a compatible NVIDIA Streamline runtime in `runtime\streamline` or set `PLAYROOM_STREAMLINE_DIR` to its folder. [NVIDIA's Streamline capability definitions](https://github.com/NVIDIA-RTX/Streamline/blob/v2.14.1/include/sl_dlss_g.h#L158-L164)
+With `PLAYROOM_FRAME_GENERATION_EXPERIMENTAL=1` set, the launcher passes `frameGeneration` as `PLAYROOM_FRAME_GENERATION` (`off`, `2x`, `3x`, `4x`, `5x`, or `6x`). It defaults to Off and works independently of the upscaler. The runtime checks the supported multiplier and logs the one in use. Put a compatible NVIDIA Streamline runtime in `runtime\streamline` or set `PLAYROOM_STREAMLINE_DIR` to its folder. [NVIDIA's Streamline capability definitions](https://github.com/NVIDIA-RTX/Streamline/blob/v2.14.1/include/sl_dlss_g.h#L158-L164)
 
 The DLSS modes use checked patches for both of the game's scene-size branches. The first launch in a mode relinks the already prepared game executable and stores it beside the original in `Output\anykyty`. The launcher refreshes the cached variant when conversion inputs, the relinker, or patches change. It uses `nvngx_dlss.dll` from `runtime\dlss` or the folder set in `KYTY_DLSS_FOLDER`.
 

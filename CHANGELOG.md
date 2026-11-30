@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.2.5-preview — unreleased
+
+- **NVIDIA DLSS Super Resolution** on NVIDIA RTX cards, contributed by [miomjon](https://github.com/miomjon/PlayroomNative-DLSS):
+  the game's own TAA pass is replaced by DLSS, fed with the game's motion vectors, depth and camera jitter; the HUD
+  and the map stay at full resolution. Modes Quality, Balanced, Performance, Ultra Performance (scene sizes set by
+  checked game patches, `Source/patches/PPSA01325-dlss-*.toml`). Patches `0005`–`0007`.
+- **Fix that makes DLSS start at all** (`0008-cuda-before-guest-arena.patch`): NVIDIA's DLSS runs on CUDA, and
+  `cuInit` failed with out of memory once AnyKyty had reserved every free address below 0xFC00000000 for the PS5
+  memory map (`vkCreateDevice` with `VK_NVX_binary_import` returned `VK_ERROR_INITIALIZATION_FAILED`). CUDA now starts
+  first, while the range below 512 GB (where the game maps memory at fixed addresses, from 0x300000000) is held.
+  Tested on an RTX 5080: "Super Resolution evaluation succeeded", 60 fps.
+- DLSS only where it can run: on graphics cards other than NVIDIA RTX the choice is greyed out and the game's own
+  antialiasing is used (otherwise the lower DLSS scene size would show without the upscaler).
+- RecompLauncher downloads `nvngx_dlss.dll` from NVIDIA's GitHub for RTX players (shared `nvidia.dlss` input, into
+  `runtime\dlss`). It is never in the package.
+- **NVIDIA Frame Generation is not offered yet**: it is in the code (miomjon's Streamline integration) but DLSS-G
+  does not start in AnyKyty (`NGX create feature failed 0xbad0000b`) and switches DLSS off with it. Developers can
+  try it with `PLAYROOM_FRAME_GENERATION_EXPERIMENTAL=1`.
+- AnyKyty updated to `334040173f` (2026-11-30, 29 commits after `2b1505e408`); patch application through a
+  temporary git index (`Tools/anykyty_patches.ps1`).
+
 ## v0.2.4-preview — 2026-11-30
 
 - **Fix: R2 weapons with controllers other than the DualSense** (report: the minigun aimed but never fired, with two

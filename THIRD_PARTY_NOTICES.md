@@ -26,3 +26,11 @@ runtime DLLs (GCC runtime library exception; winpthreads: MIT-style) and the Not
 
 Astro's Playroom is © Sony Interactive Entertainment. This project is not affiliated with or endorsed by Sony
 Interactive Entertainment or Team ASOBI.
+
+## NVIDIA DLSS and Streamline
+
+DLSS support (patches `0005`–`0007`, by miomjon, GPL-2.0) loads NVIDIA's `nvngx_dlss.dll` at run time, and the
+experimental Frame Generation loads NVIDIA Streamline's DLLs. These files are NVIDIA's, under NVIDIA's licenses; they
+are not in this repository or its packages. The player gets them from NVIDIA (RecompLauncher downloads
+`nvngx_dlss.dll` from NVIDIA's GitHub after checking its signature). A build with `-StreamlineSdk` compiles against
+the headers of the NVIDIA Streamline SDK 2.14.1, which is under an MIT-style license (`license.txt` in that SDK).

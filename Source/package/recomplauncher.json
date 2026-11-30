@@ -9,7 +9,8 @@
       "label": "Your decrypted PS5 dump folder of Astro's Playroom (PPSA01325, version 01.905.000), with eboot.bin and sce_sys inside; the game data can be loose or packed in a .zar archive in the same folder.",
       "formats": [{ "type": "folder" }],
       "check": { "file": "eboot.bin", "ids": ["PPSA01325"] }
-    }
+    },
+    { "id": "dlss", "label": "NVIDIA DLSS", "role": "runtime", "shared": "nvidia.dlss", "optional": true, "destination": "runtime/dlss/nvngx_dlss.dll" }
   ],
   "prepare": {
     "program": ["PlayroomNative.exe"],
@@ -81,7 +82,7 @@
     {
       "id": "upscaleType",
       "label": "Upscale type",
-      "help": "Use the game's original temporal antialiasing or NVIDIA DLSS Super Resolution.",
+      "help": "The game's own antialiasing, or NVIDIA DLSS Super Resolution (NVIDIA RTX cards; RecompLauncher downloads NVIDIA's DLSS file in Extras). On other cards the game's own is used.",
       "group": "Graphics",
       "choices": [
         { "label": "Game Original (TAA)", "set": { "upscaleType": "original" } },
@@ -101,21 +102,6 @@
         { "label": "Ultra Performance", "set": { "dlssMode": "ultra-performance" } }
       ],
       "defaults": { "dlssMode": "quality" }
-    },
-    {
-      "id": "frameGeneration",
-      "label": "Frame Generation",
-      "help": "Higher multipliers depend on the GPU and installed driver. The log shows the multiplier in use.",
-      "group": "Graphics",
-      "choices": [
-        { "label": "Off", "set": { "frameGeneration": "off" } },
-        { "label": "2×", "set": { "frameGeneration": "2x" } },
-        { "label": "3×", "set": { "frameGeneration": "3x" } },
-        { "label": "4×", "set": { "frameGeneration": "4x" } },
-        { "label": "5×", "set": { "frameGeneration": "5x" } },
-        { "label": "6×", "set": { "frameGeneration": "6x" } }
-      ],
-      "defaults": { "frameGeneration": "off" }
     },
     {
       "id": "upscale",

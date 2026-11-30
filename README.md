@@ -1,4 +1,4 @@
-# PlayroomNative — Astro's Playroom (PPSA01325) on Windows with AnyKyty - with DLSS support added (DLSS and DLSS Frame Generation)
+# PlayroomNative — Astro's Playroom (PPSA01325) on Windows with AnyKyty
 
 <a href="https://recomplauncher.com/game/playroomnative"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 <a href="https://recompstore.com/dev/kakaoxi"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recompstore.com/assets/press/verified-light.svg"><img alt="Verified developer on RecompStore" src="https://recompstore.com/assets/press/verified-dark.svg" height="48"></picture></a>
@@ -107,7 +107,7 @@ refuses a zip that contains game files or folder names of the machine that built
 | Group | Settings |
 |---|---|
 | Game | dump folder, Convert / Update |
-| Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscale type, DLSS mode, Frame Generation, output filter (FSR 1, CMAA2, sharpening), HDR, stretch |
+| Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscale type (game TAA or DLSS on NVIDIA RTX), DLSS mode, output filter (FSR 1, CMAA2, sharpening), HDR, stretch |
 | Controls | mouse camera speed, touchpad swipe with the mouse (free cursor, or a held key), vibration strength, motion with the mouse (with its strength) or any controller, microphone |
 | Advanced | game language, performance overlay, shader-compiling mode, GPU, frame-time recording, "Compiling shaders" notice on/off |
 
@@ -115,9 +115,11 @@ Buttons: **Play**, **Saves**, **Logs**. Command line and every option: [BUILD.md
 
 **Upscale type** defaults to **Game Original (TAA)**. Choose **DLSS** to select Quality, Balanced, Performance, or Ultra Performance. **Resolution** still controls the output size and **Output filter** retains the existing presentation filters.
 
-DLSS requires an NVIDIA RTX GPU and `nvngx_dlss.dll`. Put the DLL in `runtime\dlss` beside the launcher, or set `KYTY_DLSS_FOLDER` to its folder. The first Play in each DLSS mode prepares and caches a matching executable. All modes use the same save folder.
+DLSS requires an NVIDIA RTX GPU and NVIDIA's `nvngx_dlss.dll`, which is not open source and is not in the package. **RecompLauncher downloads it for you** from NVIDIA's GitHub (Extras step of the setup, signature checked). Without RecompLauncher, put the DLL from NVIDIA's [DLSS](https://github.com/NVIDIA/DLSS) or [Streamline](https://github.com/NVIDIA-RTX/Streamline/releases) release in `runtime\dlss` beside the launcher, or set `KYTY_DLSS_FOLDER` to its folder. On other graphics cards the choice is greyed out and the game's own antialiasing is used. The first Play in each DLSS mode prepares and caches a matching executable. All modes use the same save folder.
 
-**Frame Generation** defaults to **Off** and can be selected independently of the upscaler. Its 2× through 6× settings request an output frame multiplier. Higher multipliers depend on the GPU and installed driver. The log shows the multiplier in use. Frame Generation uses the compatible NVIDIA Streamline runtime in `runtime\streamline` or the folder set in `PLAYROOM_STREAMLINE_DIR`.
+DLSS support is the work of [miomjon](https://github.com/miomjon/PlayroomNative-DLSS) (patches `0005`–`0007`). In AnyKyty, NVIDIA's DLSS runs on CUDA, which could not start once AnyKyty had reserved the PS5 address space; patch `0008` starts CUDA first, above the range the game maps at fixed addresses.
+
+**Frame Generation** (NVIDIA DLSS-G through Streamline, from the same contribution) is not offered yet: in AnyKyty, NVIDIA's frame generation does not start (`NGX create feature failed 0xbad0000b`) and switches DLSS off with it. The code is kept; `PLAYROOM_FRAME_GENERATION_EXPERIMENTAL=1` lets a developer try it with a build made with `-StreamlineSdk` ([BUILD.md](BUILD.md)).
 
 ## Controls
 
@@ -171,9 +173,10 @@ The AnyKyty source is used with the project patches in `Source/anykyty-patches/`
 | `0002-stick-gyro.patch` | `ANYPS5_STICK_GYRO=1`: on a controller without motion sensors, Back held with the right stick moved turns the motion sensor (`ANYPS5_STICK_GYRO_SPEED` rad/s at full tilt, default 3) instead of the camera. Back alone still presses the touchpad. |
 | `0003-mouse-gyro-scale-touch-key.patch` | `ANYPS5_MOUSE_GYRO_SCALE` scales the mouse tilt (launcher: **Strength**, default 0.5). `ANYPS5_MOUSE_TOUCH_KEY` (a key such as `Left Alt`, or `Mouse X1` / `Mouse X2`) held with the mouse captured puts a finger on the touchpad and moves it with the mouse instead of the camera (`ANYPS5_MOUSE_TOUCH_SPEED` touchpad units per count, default 2). |
 | `0004-trigger-state-without-dualsense.patch` | Without a DualSense trigger report (DualShock 4, Xbox and other pads, keyboard), the adaptive-trigger state the game asks for (`scePadGetTriggerEffectState`) is worked out from the trigger's travel and the effect the game set, instead of always "off". Fixes the minigun on R2 that aimed but never fired. |
-| `0005-playroom-dlss.patch` | DLSS Super Resolution and a native-resolution HUD, including the Options map. |
-| `0006-playroom-frame-generation.patch` | Optional Streamline Frame Generation with hardware-checked multipliers. |
-| `0007-windows-resource-compiler.patch` | MinGW resource compilation works in Windows paths with spaces. |
+| `0005-playroom-dlss.patch` | DLSS Super Resolution and a native-resolution HUD, including the Options map (by miomjon). |
+| `0006-playroom-frame-generation.patch` | Optional Streamline Frame Generation with hardware-checked multipliers (by miomjon; not offered yet, see above). |
+| `0007-windows-resource-compiler.patch` | MinGW resource compilation works in Windows paths with spaces (by miomjon). |
+| `0008-cuda-before-guest-arena.patch` | With DLSS or Frame Generation chosen, CUDA (which NVIDIA's DLSS runs on) starts before AnyKyty reserves the guest address space, while the range below 512 GB, where the game maps memory at fixed addresses, is held. Without it `cuInit` fails with out of memory and DLSS never starts. |
 
 The build also maps source paths to relative ones (`-ffile-prefix-map`) so the binaries carry no build-machine folder
 names.
@@ -222,7 +225,7 @@ The goal is a complete, polished unofficial PC port, not only a technical demons
 1. ~~One-step install, settings launcher, release package, automatic release builds~~ (v0.1.2–v0.2.1).
 2. ~~RecompLauncher listing~~ ([game page](https://recomplauncher.com/game/playroomnative)).
 3. **Stability and native performance**: shorter world-load freezes, fewer stutters at 4K / 60 fps.
-4. **Upscaling and frame generation**: test more display modes, scenes, and GPU configurations.
+4. **Upscaling and frame generation**: ~~DLSS Super Resolution~~ (v0.2.5); NVIDIA Frame Generation once DLSS-G starts in AnyKyty; AMD FSR 2/3 for every graphics card, from the same motion vectors and depth.
 
 [AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot) (Astro Bot, built on the same AnyPS5 + Kyty
 approach) shows what such a port can offer. It is used as an architectural reference only: it has no license, so none
@@ -257,6 +260,8 @@ of its code is copied here.
 - [AnyPS5](https://github.com/boykopovar/AnyPS5) by boykopovar and contributors — GPL-2.0-only. Relinker and system libraries.
 - [KytyPS5](https://github.com/KytyPS5/KytyPS5) / Kyty by InoriRus and contributors — graphics core.
 - Timestep patch data: ported from [Kestrel](https://github.com/Yugendren/Kestrel) by yugendren (GPL-2.0).
+- DLSS Super Resolution, the native-resolution HUD and the Frame Generation groundwork: [miomjon](https://github.com/miomjon/PlayroomNative-DLSS) (GPL-2.0, patches `0005`–`0007`).
+- NVIDIA DLSS (`nvngx_dlss.dll`) and Streamline are NVIDIA's; they are not in this repository or its packages.
 - [Noto Sans](https://github.com/notofonts/notofonts.github.io) — SIL Open Font License 1.1 (in the release package).
 - [Packwright](https://github.com/itsmemac/Packwright) — GPL-3.0, can be used to extract your own package (not distributed).
 

@@ -6,6 +6,52 @@ using System.Text;
 
 namespace PlayroomNative
 {
+    // The graphics cards in this PC, by the names Windows gives them ("NVIDIA GeForce RTX 5080").
+    static class GraphicsCards
+    {
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        struct DisplayDevice
+        {
+            public int cb;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+            public int StateFlags;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+        }
+
+        [System.Runtime.InteropServices.DllImport("user32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        static extern bool EnumDisplayDevices(string device, uint index, ref DisplayDevice info, uint flags);
+
+        static System.Collections.Generic.List<string> names;
+
+        public static System.Collections.Generic.List<string> Names()
+        {
+            if (names != null) return names;
+            var found = new System.Collections.Generic.List<string>();
+            for (uint index = 0; index < 64; ++index)
+            {
+                var info = new DisplayDevice();
+                info.cb = System.Runtime.InteropServices.Marshal.SizeOf(typeof(DisplayDevice));
+                if (!EnumDisplayDevices(null, index, ref info, 0)) break;
+                if (!string.IsNullOrWhiteSpace(info.DeviceString) && !found.Contains(info.DeviceString.Trim())) found.Add(info.DeviceString.Trim());
+            }
+            names = found;
+            return names;
+        }
+
+        // DLSS needs an NVIDIA RTX card; with a GPU chosen in the settings ("gpu", part of its name), that card.
+        public static bool DlssCapable(string chosen)
+        {
+            foreach (var name in Names())
+            {
+                if (!string.IsNullOrWhiteSpace(chosen) && name.IndexOf(chosen.Trim(), StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (name.IndexOf("NVIDIA", StringComparison.OrdinalIgnoreCase) >= 0 && name.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0) return true;
+            }
+            return false;
+        }
+    }
+
     static class DlssProfiles
     {
         public static string FrameGenerationDirectory()

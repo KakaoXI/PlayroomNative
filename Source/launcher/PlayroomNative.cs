@@ -95,7 +95,8 @@ namespace PlayroomNative
 
         public string UpscaleType
         {
-            get { return string.Equals(this["upscaleType"].Trim(), "dlss", StringComparison.OrdinalIgnoreCase) ? "dlss" : "original"; }
+            // DLSS only on an NVIDIA RTX card: elsewhere its lower scene size would stay without the upscaler.
+            get { return string.Equals(this["upscaleType"].Trim(), "dlss", StringComparison.OrdinalIgnoreCase) && GraphicsCards.DlssCapable(this["gpu"]) ? "dlss" : "original"; }
         }
 
         public string DlssMode
@@ -119,6 +120,9 @@ namespace PlayroomNative
         {
             get
             {
+                // Frame Generation is held back until NVIDIA's DLSS-G starts in AnyKyty (it fails with 0xbad0000b and
+                // turns DLSS off with it); PLAYROOM_FRAME_GENERATION_EXPERIMENTAL=1 still lets a developer try it.
+                if (System.Environment.GetEnvironmentVariable("PLAYROOM_FRAME_GENERATION_EXPERIMENTAL") != "1") return "off";
                 var mode = this["frameGeneration"].Trim().ToLowerInvariant();
                 switch (mode)
                 {
@@ -506,7 +510,7 @@ namespace PlayroomNative
             convert.Click += delegate { Convert(); };
             gameBox.Controls.Add(convert);
 
-            var graphics = Group("Graphics", ref y, 290);
+            var graphics = Group("Graphics", ref y, 260);
             int row = 24;
             AddChoice(graphics, "Resolution", resolution, Resolutions, "resolution", ref row, true,
                 "Output resolution reported to the game. 2560x1440 or more makes the game render at 4K. Type WIDTHxHEIGHT for another size.");
@@ -517,10 +521,18 @@ namespace PlayroomNative
                 "Use the original temporal antialiasing or NVIDIA DLSS Super Resolution.");
             AddChoice(graphics, "DLSS mode", dlssMode, DlssModes, "dlssMode", ref row, false,
                 "Changes the scene render resolution with DLSS selected.");
+            if (!GraphicsCards.DlssCapable(settings["gpu"]))
+            {
+                upscaleType.SelectedIndex = 0;
+                upscaleType.Enabled = false;
+                tips.SetToolTip(upscaleType, "DLSS needs an NVIDIA RTX graphics card; this PC uses the game's own antialiasing.");
+            }
             dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss";
             upscaleType.SelectedIndexChanged += delegate { dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss"; };
-            AddChoice(graphics, "Frame Generation", frameGeneration, FrameGenerationModes, "frameGeneration", ref row, false,
-                "Higher multipliers depend on the GPU and installed driver. The log shows the multiplier in use.");
+            // Frame Generation stays out of the window until NVIDIA's DLSS-G works in AnyKyty (see DlssProfiles / CHANGELOG).
+            frameGeneration.Tag = FrameGenerationModes;
+            frameGeneration.Items.Add(FrameGenerationModes[0][1]);
+            frameGeneration.SelectedIndex = 0;
             AddChoice(graphics, "Output filter", outputFilter, OutputFilters, "upscale", ref row, false,
                 "Presentation filter for when the window is larger than the game's image.");
             hdr.Text = "HDR output (when the display supports it)";
