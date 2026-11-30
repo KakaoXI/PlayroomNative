@@ -14,8 +14,8 @@ a settings launcher, PC keyboard and mouse controls and DualSense support.
 
 1. Download **`PlayroomNative-<version>-Windows-x64.zip`** from the
    [latest release](https://github.com/KakaoXI/PlayroomNative/releases/latest) and unzip it anywhere.
-2. Start **`PlayroomNative.exe`**, choose the folder of your dump and press **Convert**. It takes under a minute: the
-   dump is only read, and its data folders are linked, not copied.
+2. Start **`PlayroomNative.exe`**, choose the folder of your dump (**Folder...**) or its `.zar` archive (**.zar...**),
+   and press **Convert**. It takes under a minute: the dump is only read, and its data is linked, not copied.
 3. Press **Play**.
 
 Nothing else has to be installed: no Python, compiler or extra download. Windows 10/11 x64 and a graphics card with
@@ -47,6 +47,7 @@ The first install takes 10–30 minutes and about 15 GB. Details and the manual 
 | `PlayroomNative.exe` | the launcher: settings window, Convert, Play (also `--prepare` / `--play` for RecompLauncher and scripts) |
 | `recomplauncher.json` | how RecompLauncher sets the game up, starts it and shows its settings |
 | `runtime\relinker.exe`, `runtime\libs\` | AnyKyty built unmodified from the commit in `SOURCE.txt`: the relinker and the PS5 system libraries with the Kyty graphics core (GPL-2.0), plus the MinGW runtime DLLs |
+| `runtime\zarextract.exe` | reads `eboot.bin`, `sce_module` and `sce_sys` out of a dump packed as `.zar` (AnyKyty's ZArchive and zstd libraries) |
 | `runtime\patches\`, `runtime\input\` | the game patches ([PATCHES.md](PATCHES.md)) and the keyboard/mouse profile |
 | `runtime\fonts\` | Noto Sans substitutes for the console's system fonts (SIL OFL 1.1) |
 | `licenses\`, `SOURCE.txt`, `LICENSE`, `THIRD_PARTY_NOTICES.md` | license texts of every component, and where the exact source of each binary is |
@@ -55,6 +56,23 @@ The first install takes 10–30 minutes and about 15 GB. Details and the manual 
 Converting creates `Output\anykyty\` beside the launcher: `AstroPlayroom.exe` made from your dump, the libraries,
 and `app0\` with links to your dump's data. Saves are in `Output\anykyty\_sd_mem`, logs in `Logs\`. Nothing is
 written into the dump.
+
+### Dumps packed as .zar
+
+A [ZArchive](https://github.com/Exzap/ZArchive) (`.zar`) of the dump folder takes about 13 GB instead of more than
+30 GB. Two forms work:
+
+- **One `.zar` of the whole dump folder**, with `eboot.bin` at the top of the archive. Choose it with **.zar...** in
+  the launcher, or pass `--prepare --game <file.zar>`.
+- **A dump folder** with `eboot.bin`, `sce_module\` and `sce_sys\` loose, and the rest of the data in a `.zar` beside
+  them, for example `app0.zar`. This form also works from RecompLauncher, which asks for a folder.
+
+The conversion copies `eboot.bin`, `sce_module` and `sce_sys` out of the archive. It then places the archive beside
+the game as `Output\anykyty\app0.zar`, which AnyKyty reads directly. Where the archive is, matters:
+
+- **Same drive as PlayroomNative**: a hard link, with no copy and no extra space.
+- **Another drive**: a symbolic link, which needs Windows' developer mode; otherwise the archive is copied. Putting
+  PlayroomNative on the same drive as the archive avoids the copy.
 
 ### How releases are made
 

@@ -34,6 +34,8 @@ New-Item -ItemType Directory -Force "$stage\runtime\libs", "$stage\runtime\patch
 
 Copy-Item "$Root\PlayroomNative.exe", "$Root\Source\package\recomplauncher.json", "$Root\LICENSE", "$Root\THIRD_PARTY_NOTICES.md" $stage
 Copy-Item "$B\core\relinker\relinker.exe" "$stage\runtime\"
+if (-not (Test-Path "$B\zarextract.exe")) { throw "missing: $B\zarextract.exe (run Tools\build_anykyty.ps1)" }
+Copy-Item "$B\zarextract.exe" "$stage\runtime\"   # reads dumps packed as .zar (ZArchive MIT-0, zstd BSD)
 Get-ChildItem "$B\core\libs\libs" -File | Where-Object { $_.Extension -in '.prx', '.dll' } | Copy-Item -Destination "$stage\runtime\libs\"
 foreach ($d in 'libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll') { Copy-Item "$Root\Tools\toolchains\winlibs\mingw64\bin\$d" "$stage\runtime\libs\" }
 Copy-Item "$Root\Source\patches\PPSA01325.toml" "$stage\runtime\patches\"

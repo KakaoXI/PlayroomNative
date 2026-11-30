@@ -107,13 +107,31 @@ namespace PlayroomNative
 
         public static bool Converted { get { return File.Exists(Exe); } }
 
-        public static string CheckDump(string folder)
+        // Checks a dump folder or .zar archive (see DumpSource). Returns null when it is a supported dump.
+        static string checkedPath, checkedResult;
+        static DateTime checkedTime;
+        public static string CheckDump(string input)
         {
-            if (string.IsNullOrWhiteSpace(folder)) return "No dump folder chosen.";
-            if (!Directory.Exists(folder)) return "The folder does not exist.";
-            if (!File.Exists(System.IO.Path.Combine(folder, "eboot.bin"))) return "No eboot.bin in this folder.";
-            var param = System.IO.Path.Combine(folder, "sce_sys", "param.json");
-            if (!File.Exists(param)) return "No sce_sys\\param.json in this folder.";
+            if (string.IsNullOrWhiteSpace(input)) return "No dump chosen.";
+            try
+            {
+                var source = DumpSource.Find(input);
+                if (source.Files != null) return CheckParamJson(System.IO.Path.Combine(source.Files, "sce_sys", "param.json"));
+                // Archive: read its param.json once per file version (the window checks while the path is typed).
+                var stamp = File.GetLastWriteTimeUtc(source.Zar);
+                if (checkedPath == source.Zar && checkedTime == stamp) return checkedResult;
+                checkedResult = CheckParamJson(source.ParamJsonFromArchive());
+                checkedPath = source.Zar;
+                checkedTime = stamp;
+                return checkedResult;
+            }
+            catch (RefusedException error) { return error.Message; }
+            catch (Exception error) { return "Cannot read the dump: " + error.Message; }
+        }
+
+        public static string CheckParamJson(string param)
+        {
+            if (!File.Exists(param)) return "No sce_sys\\param.json in this dump.";
             try
             {
                 var parsed = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(File.ReadAllText(param, Encoding.UTF8));
@@ -302,6 +320,8 @@ namespace PlayroomNative
             }
             var installer = Path.Combine(Game.Root, "install.ps1");
             if (!File.Exists(installer)) { Console.WriteLine("install.ps1 is missing beside PlayroomNative.exe."); return 1; }
+            if (settings["dumpDir"].EndsWith(".zar", StringComparison.OrdinalIgnoreCase))
+            { Console.WriteLine("A .zar dump is converted by the release package's PlayroomNative.exe; from source, use the dump folder."); return 1; }
             var problem = string.IsNullOrEmpty(settings["dumpDir"]) ? null : Game.CheckDump(settings["dumpDir"]);
             if (problem != null) { Console.WriteLine(problem + " Choose the folder of your decrypted PPSA01325 dump."); return 1; }
             var arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + installer + "\" -Yes -NoShortcut";
@@ -377,15 +397,21 @@ namespace PlayroomNative
 
             var y = 12;
             var gameBox = Group("Game", ref y, 92);
-            AddLabel(gameBox, "Dump folder", 24);
-            dumpBox.SetBounds(110, 21, 330, 23);
+            AddLabel(gameBox, "Dump", 24);
+            dumpBox.SetBounds(60, 21, 330, 23);
             dumpBox.Text = settings["dumpDir"];
             dumpBox.TextChanged += delegate { RefreshStatus(); };
             gameBox.Controls.Add(dumpBox);
-            var browse = new Button { Text = "Browse..." };
-            browse.SetBounds(446, 20, 90, 25);
+            tips.SetToolTip(dumpBox, "Your dump folder (with eboot.bin and sce_sys), or its .zar archive.");
+            var browse = new Button { Text = "Folder..." };
+            browse.SetBounds(396, 20, 70, 25);
             browse.Click += delegate { Browse(); };
             gameBox.Controls.Add(browse);
+            var browseZar = new Button { Text = ".zar..." };
+            browseZar.SetBounds(470, 20, 66, 25);
+            browseZar.Click += delegate { BrowseArchive(); };
+            gameBox.Controls.Add(browseZar);
+            tips.SetToolTip(browseZar, "A dump packed as one ZArchive (.zar) file; the game reads its data from the archive.");
             status.SetBounds(12, 56, 420, 30);
             gameBox.Controls.Add(status);
             convert.SetBounds(446, 55, 90, 27);
@@ -575,6 +601,17 @@ namespace PlayroomNative
             }
         }
 
+        void BrowseArchive()
+        {
+            using (var dialog = new OpenFileDialog())
+            {
+                dialog.Title = "Your Astro's Playroom dump packed as a .zar archive (PPSA01325)";
+                dialog.Filter = "ZArchive (*.zar)|*.zar";
+                if (File.Exists(dumpBox.Text)) dialog.FileName = dumpBox.Text;
+                if (dialog.ShowDialog(this) == DialogResult.OK) dumpBox.Text = dialog.FileName;
+            }
+        }
+
         void Convert()
         {
             Collect();
@@ -614,16 +651,21 @@ namespace PlayroomNative
             dialog.Controls.AddRange(new Control[] { bar, lines, done });
             Action<string> add = text => dialog.BeginInvoke((MethodInvoker)delegate { lines.AppendText(text + System.Environment.NewLine); });
             var dump = settings["dumpDir"];
-            new Thread(() =>
+            // The worker starts once the window is shown: BeginInvoke needs the window's handle to exist
+            // (starting it before ShowDialog failed on some PCs: "window handle has not been created").
+            dialog.Shown += delegate
             {
-                int code = NativePrepare.Run(dump, (fraction, text) => dialog.BeginInvoke((MethodInvoker)delegate
+                new Thread(() =>
                 {
-                    bar.Value = (int)Math.Round(Math.Max(0, Math.Min(1, fraction)) * 1000);
-                    lines.AppendText("> " + text + System.Environment.NewLine);
-                }), add);
-                add(code == 0 ? "Done: press Play." : "The conversion did not finish (see the lines above).");
-                dialog.BeginInvoke((MethodInvoker)delegate { done.Enabled = true; });
-            }) { IsBackground = true }.Start();
+                    int code = NativePrepare.Run(dump, (fraction, text) => dialog.BeginInvoke((MethodInvoker)delegate
+                    {
+                        bar.Value = (int)Math.Round(Math.Max(0, Math.Min(1, fraction)) * 1000);
+                        lines.AppendText("> " + text + System.Environment.NewLine);
+                    }), add);
+                    add(code == 0 ? "Done: press Play." : "The conversion did not finish (see the lines above).");
+                    dialog.BeginInvoke((MethodInvoker)delegate { done.Enabled = true; });
+                }) { IsBackground = true }.Start();
+            };
             dialog.ShowDialog(this);
             RefreshStatus();
         }

@@ -6,7 +6,7 @@
   "inputs": [
     {
       "id": "game",
-      "label": "Your decrypted PS5 dump folder of Astro's Playroom (PPSA01325, version 01.905.000), with eboot.bin, sce_sys and the game data inside.",
+      "label": "Your decrypted PS5 dump folder of Astro's Playroom (PPSA01325, version 01.905.000), with eboot.bin and sce_sys inside; the game data can be loose or packed in a .zar archive in the same folder.",
       "formats": [{ "type": "folder" }],
       "check": { "file": "eboot.bin", "ids": ["PPSA01325"] }
     }

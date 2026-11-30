@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.2.2-preview — 2026-11-30
+
+- **Dumps packed as .zar** (ZArchive), which take about 13 GB instead of more than 30 GB
+  ([request](https://github.com/KakaoXI/PlayroomNative/issues)). `PlayroomNative.exe` accepts a single `.zar` of the
+  dump folder (button **.zar...**, or `--prepare --game <file.zar>`), or a dump folder with `eboot.bin`, `sce_module`
+  and `sce_sys` loose and the rest packed in a `.zar` beside them (also usable from RecompLauncher). The conversion
+  copies eboot.bin, sce_module and sce_sys out of the archive with the new `runtime\zarextract.exe` (built on
+  AnyKyty's own ZArchive and zstd libraries) and places the archive beside the game as `app0.zar`, which AnyKyty reads
+  directly: a hard link when it is on the same drive, else a symbolic link (Windows developer mode), else a copy.
+  An archive that keeps the game inside a subfolder is refused with an explanation.
+  Tested: conversion from a `.zar`, from a mixed folder and from a plain folder, switching between them, with
+  `AstroPlayroom.exe` byte-identical each time. Not yet played through with a full `.zar` of the game.
+- **Fix: Convert in the launcher window** could fail at once with "Invoke or BeginInvoke cannot be called on a control
+  until the window handle has been created" ([#1](https://github.com/KakaoXI/PlayroomNative/issues/1)). The
+  conversion now starts once its window is shown. `--prepare` was not affected.
+
 ## v0.2.1-preview — 2026-11-29
 
 - **Release packages built by GitHub Actions** (`.github/workflows/release.yml`): every tag builds AnyKyty and

@@ -134,3 +134,10 @@ if (Test-Path $pslHeader) {
 "build exit=$LASTEXITCODE"
 if ($LASTEXITCODE -ne 0) { Get-Content $log | Select-String -Pattern 'error:|FAILED' | Select-Object -First 15 | ForEach-Object Line; exit 1 }
 "relinker: $B\core\relinker\relinker.exe"
+
+# zarextract.exe (Source\zar): reads eboot.bin, sce_module\ and sce_sys\ from a dump packed as .zar, with AnyKyty's own
+# ZArchive and zstd libraries. Linked statically, so it needs no DLL beside it.
+& g++ -std=c++20 -O2 -static $prefixMap.Split(' ') -I "$Src\3rdparty\ZArchive\include" "$Root\Source\zar\zarextract.cpp" `
+    "$B\libzarchive.a" "$B\3rdparty\zstd\lib\libzstd.a" -o "$B\zarextract.exe" 2>&1 | Select-Object -Last 10
+if ($LASTEXITCODE -ne 0 -or -not (Test-Path "$B\zarextract.exe")) { 'zarextract build failed'; exit 1 }
+"zarextract: $B\zarextract.exe"

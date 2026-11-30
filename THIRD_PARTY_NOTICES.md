@@ -19,6 +19,7 @@ runtime DLLs (GCC runtime library exception; winpthreads: MIT-style) and the Not
 | [KytyPS5/ext-ffmpeg-core](https://github.com/KytyPS5/ext-ffmpeg-core) | FFmpeg static libraries required by AnyKyty's build (downloaded, SHA-256 verified) | FFmpeg: LGPL/GPL, see the release |
 | [WinLibs](https://winlibs.com/) GCC, [LLVM](https://llvm.org/) | toolchain (downloaded, SHA-256 verified) | GPL with runtime exception; Apache-2.0 with LLVM exception |
 | [Packwright](https://github.com/itsmemac/Packwright) | optional tool to extract your own package (not used by the scripts) | GPL-3.0 |
+| [ZArchive](https://github.com/Exzap/ZArchive) by Exzap, [zstd](https://github.com/facebook/zstd) | `runtime/zarextract.exe` (Source/zar) reads dumps packed as `.zar`; linked from AnyKyty's copies | MIT-0; BSD-3-Clause |
 | [Noto Sans](https://github.com/notofonts/notofonts.github.io) | system-font substitutes (downloaded by `install.ps1`, included in the release package) | SIL Open Font License 1.1 |
 | [Capstone](https://www.capstone-engine.org/) (Python) | optional, used by `Tools/disasm.py` | BSD-3-Clause |
 
