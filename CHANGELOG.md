@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **DualSense speaker audio** over USB and Bluetooth, with haptics over the same Bluetooth connection.
+- **Controller hot-plugging on Windows.** Controllers can connect after startup, reconnect during play, and
+  take over player 1 when connected or used.
+
 ## v0.2.6-preview — 2026-11-30
 
 - **Tilt that works without a DualSense** (`Source/anykyty-patches/0009-held-tilt-trigger-rumble.patch`). Xbox
