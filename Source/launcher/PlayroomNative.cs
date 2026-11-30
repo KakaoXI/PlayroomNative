@@ -521,7 +521,8 @@ namespace PlayroomNative
                 "Use the original temporal antialiasing or NVIDIA DLSS Super Resolution.");
             AddChoice(graphics, "DLSS mode", dlssMode, DlssModes, "dlssMode", ref row, false,
                 "Changes the scene render resolution with DLSS selected.");
-            if (!GraphicsCards.DlssCapable(settings["gpu"]))
+            var dlssCapable = GraphicsCards.DlssCapable(settings["gpu"]);
+            if (!dlssCapable)
             {
                 upscaleType.SelectedIndex = 0;
                 upscaleType.Enabled = false;
@@ -535,6 +536,22 @@ namespace PlayroomNative
             frameGeneration.SelectedIndex = 0;
             AddChoice(graphics, "Output filter", outputFilter, OutputFilters, "upscale", ref row, false,
                 "Presentation filter for when the window is larger than the game's image.");
+            if (!dlssCapable)
+            {
+                // Not an NVIDIA RTX card (AMD, Intel, older NVIDIA): say plainly why DLSS is off and what is coming.
+                var notice = new Label
+                {
+                    Text = "DLSS needs an NVIDIA RTX card.\r\nAMD FSR 2 and 3 are coming soon!",
+                    Font = new Font(Font.FontFamily, 12f, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(200, 40, 40),
+                    AutoSize = false,
+                };
+                notice.SetBounds(12, row, 512, 46);
+                graphics.Controls.Add(notice);
+                row += 50;
+                graphics.Height += 50;
+                y += 50;   // the groups below start lower
+            }
             hdr.Text = "HDR output (when the display supports it)";
             hdr.SetBounds(12, row, 270, 22);
             hdr.Checked = settings["hdr"] == "1";

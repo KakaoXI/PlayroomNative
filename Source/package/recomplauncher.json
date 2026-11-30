@@ -82,7 +82,7 @@
     {
       "id": "upscaleType",
       "label": "Upscale type",
-      "help": "The game's own antialiasing, or NVIDIA DLSS Super Resolution (NVIDIA RTX cards; RecompLauncher downloads NVIDIA's DLSS file in Extras). On other cards the game's own is used.",
+      "help": "The game's own antialiasing, or NVIDIA DLSS Super Resolution (NVIDIA RTX cards; RecompLauncher downloads NVIDIA's DLSS file in Extras). On other cards the game's own is used; AMD FSR 2 and 3 are coming soon.",
       "group": "Graphics",
       "choices": [
         { "label": "Game Original (TAA)", "set": { "upscaleType": "original" } },

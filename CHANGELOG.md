@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.2.5-preview — unreleased
+## v0.2.5-preview — 2026-11-30
 
 - **NVIDIA DLSS Super Resolution** on NVIDIA RTX cards, contributed by [miomjon](https://github.com/miomjon/PlayroomNative-DLSS):
   the game's own TAA pass is replaced by DLSS, fed with the game's motion vectors, depth and camera jitter; the HUD
@@ -12,12 +12,18 @@
   first, while the range below 512 GB (where the game maps memory at fixed addresses, from 0x300000000) is held.
   Tested on an RTX 5080: "Super Resolution evaluation succeeded", 60 fps.
 - DLSS only where it can run: on graphics cards other than NVIDIA RTX the choice is greyed out and the game's own
-  antialiasing is used (otherwise the lower DLSS scene size would show without the upscaler).
+  antialiasing is used (otherwise the lower DLSS scene size would show without the upscaler). The launcher says so in
+  bold: "DLSS needs an NVIDIA RTX card. AMD FSR 2 and 3 are coming soon!"
+- **AMD FSR 2 and 3 are coming soon**, for every graphics card (AMD, Intel and NVIDIA), from the same motion vectors
+  and depth DLSS uses.
 - RecompLauncher downloads `nvngx_dlss.dll` from NVIDIA's GitHub for RTX players (shared `nvidia.dlss` input, into
   `runtime\dlss`). It is never in the package.
 - **NVIDIA Frame Generation is not offered yet**: it is in the code (miomjon's Streamline integration) but DLSS-G
   does not start in AnyKyty (`NGX create feature failed 0xbad0000b`) and switches DLSS off with it. Developers can
   try it with `PLAYROOM_FRAME_GENERATION_EXPERIMENTAL=1`.
+- Also brings the v0.2.4-preview changes, built but not published on their own: R2 weapons (the minigun) fire with
+  any controller, motion with Back + right stick or the mouse, touchpad swipes with the mouse captured, microphone
+  choice, and the v0.2.3 ones ("Compiling shaders" notice can be hidden, Big Picture full screen).
 - AnyKyty updated to `334040173f` (2026-11-30, 29 commits after `2b1505e408`); patch application through a
   temporary git index (`Tools/anykyty_patches.ps1`).
 

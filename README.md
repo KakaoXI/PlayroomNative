@@ -115,7 +115,7 @@ Buttons: **Play**, **Saves**, **Logs**. Command line and every option: [BUILD.md
 
 **Upscale type** defaults to **Game Original (TAA)**. Choose **DLSS** to select Quality, Balanced, Performance, or Ultra Performance. **Resolution** still controls the output size and **Output filter** retains the existing presentation filters.
 
-DLSS requires an NVIDIA RTX GPU and NVIDIA's `nvngx_dlss.dll`, which is not open source and is not in the package. **RecompLauncher downloads it for you** from NVIDIA's GitHub (Extras step of the setup, signature checked). Without RecompLauncher, put the DLL from NVIDIA's [DLSS](https://github.com/NVIDIA/DLSS) or [Streamline](https://github.com/NVIDIA-RTX/Streamline/releases) release in `runtime\dlss` beside the launcher, or set `KYTY_DLSS_FOLDER` to its folder. On other graphics cards the choice is greyed out and the game's own antialiasing is used. The first Play in each DLSS mode prepares and caches a matching executable. All modes use the same save folder.
+DLSS requires an NVIDIA RTX GPU and NVIDIA's `nvngx_dlss.dll`, which is not open source and is not in the package. **RecompLauncher downloads it for you** from NVIDIA's GitHub (Extras step of the setup, signature checked). Without RecompLauncher, put the DLL from NVIDIA's [DLSS](https://github.com/NVIDIA/DLSS) or [Streamline](https://github.com/NVIDIA-RTX/Streamline/releases) release in `runtime\dlss` beside the launcher, or set `KYTY_DLSS_FOLDER` to its folder. On other graphics cards (AMD, Intel, older NVIDIA) the choice is greyed out, the launcher says so in bold, and the game's own antialiasing is used. **AMD FSR 2 and 3**, for every graphics card, are coming soon. The first Play in each DLSS mode prepares and caches a matching executable. All modes use the same save folder.
 
 DLSS support is the work of [miomjon](https://github.com/miomjon/PlayroomNative-DLSS) (patches `0005`–`0007`). In AnyKyty, NVIDIA's DLSS runs on CUDA, which could not start once AnyKyty had reserved the PS5 address space; patch `0008` starts CUDA first, above the range the game maps at fixed addresses.
 
@@ -225,7 +225,7 @@ The goal is a complete, polished unofficial PC port, not only a technical demons
 1. ~~One-step install, settings launcher, release package, automatic release builds~~ (v0.1.2–v0.2.1).
 2. ~~RecompLauncher listing~~ ([game page](https://recomplauncher.com/game/playroomnative)).
 3. **Stability and native performance**: shorter world-load freezes, fewer stutters at 4K / 60 fps.
-4. **Upscaling and frame generation**: ~~DLSS Super Resolution~~ (v0.2.5); NVIDIA Frame Generation once DLSS-G starts in AnyKyty; AMD FSR 2/3 for every graphics card, from the same motion vectors and depth.
+4. **Upscaling and frame generation**: ~~DLSS Super Resolution~~ (v0.2.5); NVIDIA Frame Generation once DLSS-G starts in AnyKyty; **AMD FSR 2 and 3 for every graphics card, coming soon** (from the same motion vectors and depth).
 
 [AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot) (Astro Bot, built on the same AnyPS5 + Kyty
 approach) shows what such a port can offer. It is used as an architectural reference only: it has no license, so none
