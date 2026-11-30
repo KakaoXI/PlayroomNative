@@ -11,10 +11,13 @@
 - **Softer vibration on Xbox and other pads**: the DualSense's audio haptics, which the game plays almost all the
   time, rumbled their motors hard; off a DualSense they now reach the motors at 30% (`ANYPS5_HAPTICS_RUMBLE`). The
   game's own rumble keeps full strength, and Xbox triggers vibrate only for vibration effects.
-- Also brings v0.2.5-preview (built, not published on its own): NVIDIA DLSS by @miomjon, DLSS only on NVIDIA RTX,
+- Also brings v0.2.5-preview (withdrawn before publishing, see below): NVIDIA DLSS by @miomjon, DLSS only on NVIDIA RTX,
   AMD FSR 2 and 3 coming soon, R2 weapons and the jetpack with any controller, microphone choice, and more.
 
-## v0.2.5-preview — 2026-11-30
+## v0.2.5-preview — withdrawn (2026-11-30)
+
+_Withdrawn before it was published: it was still building when the zip-line tilt and the Xbox vibration fixes were
+ready, so it was replaced by v0.2.6-preview, which has everything below plus those fixes. Its tag was removed._
 
 - **NVIDIA DLSS Super Resolution** on NVIDIA RTX cards, contributed by [miomjon](https://github.com/miomjon/PlayroomNative-DLSS):
   the game's own TAA pass is replaced by DLSS, fed with the game's motion vectors, depth and camera jitter; the HUD
