@@ -1,10 +1,38 @@
 # Changelog
 
-## Unreleased
+## v0.3.0-preview — 2026-12-01
 
-- **DualSense speaker audio** over USB and Bluetooth, with haptics over the same Bluetooth connection.
-- **Controller hot-plugging on Windows.** Controllers can connect after startup, reconnect during play, and
-  take over player 1 when connected or used.
+- **New launcher**: a full-window launcher with a sidebar (Play, Graphics, Controls, Advanced, About), in English,
+  Italian, Russian, French and Spanish, in a window or full screen (F11), with your own game's art as the background
+  (read at run time from your converted game or dump, never shipped), sliders for vibration and triggers, your
+  graphics card's abilities on the Play page and the Xbox controller tips.
+
+- **DualSense speaker audio** over USB and Bluetooth, with haptics over the same Bluetooth connection, by
+  [miomjon](https://github.com/miomjon) (pull request #4, `0010-dualsense-speaker-hotplug.patch`).
+- **Controller hot-plugging on Windows**, also by miomjon. Controllers can connect after startup, reconnect during
+  play, and take over player 1 when connected or used (launcher: "The controller last connected or used is player 1").
+- **Adaptive trigger strength** (`0011-trigger-strength.patch`, launcher "Trigger effects", `ANYPS5_TRIGGER_STRENGTH`):
+  Off, Weak (33%), Medium (66%), Strong (100%), set with a slider from 0 to 100. The PS5 has the same setting ("Trigger Effect
+  Intensity") and its default is **Medium**; PlayroomNative used to send every effect at full strength, so triggers
+  pushed back much harder than on a console (reports: "vibrate like they are going to explode", and the gacha machine
+  trigger "would not squeeze all the way" / R2 did not work there). The new default is Medium. Off turns the effects
+  off and works out the trigger state from the trigger's travel, as for other controllers. Xbox trigger rumble follows
+  the same percent. `ANYPS5_TRIGGER_LOG=1` prints each trigger effect and state for bug reports.
+- **Gacha capsules break on R2 again** (silver and gold ones too): a feedback effect from position 0 reported
+  "pushing" on an untouched trigger, so the game never saw a new hit; a vibration effect from position 0 reported
+  "firing" the same way. Both now need the trigger moved (8 of 255), as KytyPS5 found for the same game
+  (KytyPS5/KytyPS5#1132). Diagnosed with the new `ANYPS5_TRIGGER_LOG=1`, which also logs each L2 / R2 press depth.
+- **NVIDIA GTX cards**: hardware ray tracing stays off (the driver would run it in software, far too slowly); ray
+  tracing is computed in the game's shaders, as on cards without ray tracing.
+- **Touchpad swipe on Xbox and other pads** (`0012-stick-touchpad-swipe.patch`, `ANYPS5_STICK_TOUCH`): hold Back and
+  flick the left stick; the finger starts in the middle of the touchpad and follows the stick. Back alone is still the
+  touchpad button.
+- **Vibration sliders**: "Vibration" (every controller) and "Xbox pad haptics" (the DualSense's fine haptics on other
+  pads' motors, default 20) are sliders in the launcher and in RecompLauncher.
+- **Tilt angle** for Back + right stick and the mouse is now in the launcher (10-90 degrees, default 45).
+- **Hardware ray tracing on/off** in Advanced (`KYTY_NATIVE_RT=0` computes ray tracing in shaders on any card).
+- **Clearer notice for cards without DLSS**: the game runs normally on AMD, Intel and older NVIDIA cards with its own
+  antialiasing; only DLSS needs an NVIDIA RTX card.
 
 ## v0.2.6-preview — 2026-11-30
 

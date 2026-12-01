@@ -1,0 +1,193 @@
+// PlayroomNative launcher texts in English, Italian, Russian, French and Spanish. License: GPL-2.0-only (see LICENSE).
+// L.S("key") gives the text in the chosen language, English when a translation is missing, or the key itself when the
+// key is unknown (so plain names, such as game language names, can be used as keys).
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+
+namespace PlayroomNative
+{
+    static class L
+    {
+        public static readonly string[] Codes = { "en", "it", "ru", "fr", "es" };
+        public static readonly string[] Names = { "English", "Italiano", "Русский", "Français", "Español" };
+        static int index;
+
+        public static string Code { get { return Codes[index]; } }
+
+        // "auto" follows Windows' display language; any other unknown value gives English.
+        public static void Use(string setting)
+        {
+            var code = (setting ?? "").Trim().ToLowerInvariant();
+            if (code == "" || code == "auto") code = CultureInfo.CurrentUICulture.TwoLetterISOLanguageName.ToLowerInvariant();
+            index = Math.Max(0, Array.IndexOf(Codes, code));
+        }
+
+        public static string S(string key)
+        {
+            string[] texts;
+            if (!Texts.TryGetValue(key, out texts)) return key;
+            return index < texts.Length && !string.IsNullOrEmpty(texts[index]) ? texts[index] : texts[0];
+        }
+
+        public static string F(string key, params object[] values)
+        {
+            return string.Format(CultureInfo.CurrentCulture, S(key), values);
+        }
+
+        //                                                   English, Italiano, Русский, Français, Español
+        static readonly Dictionary<string, string[]> Texts = new Dictionary<string, string[]>
+        {
+            // Window and navigation
+            { "app.subtitle", new[] { "Unofficial PC port, played from your own dump", "Port PC non ufficiale, dal tuo dump", "Неофициальный порт для ПК из вашего дампа", "Portage PC non officiel, depuis votre propre dump", "Port no oficial para PC, desde tu propio dump" } },
+            { "nav.home", new[] { "Play", "Gioca", "Играть", "Jouer", "Jugar" } },
+            { "nav.graphics", new[] { "Graphics", "Grafica", "Графика", "Graphismes", "Gráficos" } },
+            { "nav.controls", new[] { "Controls", "Controlli", "Управление", "Commandes", "Controles" } },
+            { "nav.advanced", new[] { "Advanced", "Avanzate", "Дополнительно", "Avancé", "Avanzado" } },
+            { "nav.about", new[] { "About", "Info", "О программе", "À propos", "Acerca de" } },
+            { "ui.language", new[] { "Language", "Lingua", "Язык", "Langue", "Idioma" } },
+            { "ui.fullscreen", new[] { "Full screen", "Schermo intero", "Во весь экран", "Plein écran", "Pantalla completa" } },
+            { "ui.windowed", new[] { "Window", "Finestra", "В окне", "Fenêtre", "Ventana" } },
+            { "ui.save", new[] { "Save", "Salva", "Сохранить", "Enregistrer", "Guardar" } },
+            { "ui.close", new[] { "Close", "Chiudi", "Закрыть", "Fermer", "Cerrar" } },
+            { "ui.saved", new[] { "Settings saved.", "Impostazioni salvate.", "Настройки сохранены.", "Réglages enregistrés.", "Ajustes guardados." } },
+            { "ui.saveError", new[] { "Cannot save the settings: ", "Impossibile salvare le impostazioni: ", "Не удалось сохранить настройки: ", "Impossible d'enregistrer les réglages : ", "No se pueden guardar los ajustes: " } },
+
+            // Home
+            { "home.play", new[] { "PLAY", "GIOCA", "ИГРАТЬ", "JOUER", "JUGAR" } },
+            { "home.starting", new[] { "Starting...", "Avvio...", "Запуск...", "Démarrage...", "Iniciando..." } },
+            { "home.running", new[] { "Running...", "In esecuzione...", "Игра запущена...", "En cours...", "En ejecución..." } },
+            { "home.convert", new[] { "Convert", "Converti", "Конвертировать", "Convertir", "Convertir" } },
+            { "home.update", new[] { "Update", "Aggiorna", "Обновить", "Mettre à jour", "Actualizar" } },
+            { "home.dump", new[] { "Your dump", "Il tuo dump", "Ваш дамп", "Votre dump", "Tu dump" } },
+            { "home.folder", new[] { "Folder...", "Cartella...", "Папка...", "Dossier...", "Carpeta..." } },
+            { "home.saves", new[] { "Saves", "Salvataggi", "Сохранения", "Sauvegardes", "Partidas" } },
+            { "home.logs", new[] { "Logs", "Log", "Журналы", "Journaux", "Registros" } },
+            { "home.dumpTip", new[] { "Your dump folder (with eboot.bin and sce_sys), or its .zar archive. It is only read.", "La cartella del tuo dump (con eboot.bin e sce_sys) o il suo archivio .zar. Viene solo letta.", "Папка вашего дампа (с eboot.bin и sce_sys) или его архив .zar. Только чтение.", "Le dossier de votre dump (avec eboot.bin et sce_sys) ou son archive .zar. Il est seulement lu.", "La carpeta de tu dump (con eboot.bin y sce_sys) o su archivo .zar. Solo se lee." } },
+            { "home.ready", new[] { "Converted game ready ({0}).", "Gioco convertito pronto ({0}).", "Игра сконвертирована ({0}).", "Jeu converti prêt ({0}).", "Juego convertido listo ({0})." } },
+            { "home.found", new[] { "Dump found. Press Convert to build the game (10-30 minutes the first time).", "Dump trovato. Premi Converti per preparare il gioco (10-30 minuti la prima volta).", "Дамп найден. Нажмите «Конвертировать» (10-30 минут в первый раз).", "Dump trouvé. Appuyez sur Convertir pour préparer le jeu (10 à 30 minutes la première fois).", "Dump encontrado. Pulsa Convertir para preparar el juego (10-30 minutos la primera vez)." } },
+            { "home.dumpProblem", new[] { "Dump: ", "Dump: ", "Дамп: ", "Dump : ", "Dump: " } },
+            { "home.card", new[] { "Graphics card: {0}", "Scheda video: {0}", "Видеокарта: {0}", "Carte graphique : {0}", "Tarjeta gráfica: {0}" } },
+            { "home.dlssOk", new[] { "NVIDIA DLSS available (Graphics page).", "NVIDIA DLSS disponibile (pagina Grafica).", "NVIDIA DLSS доступен (раздел «Графика»).", "NVIDIA DLSS disponible (page Graphismes).", "NVIDIA DLSS disponible (página Gráficos)." } },
+            { "home.noDlss", new[] { "The game runs normally on this card with its own antialiasing. DLSS needs an NVIDIA RTX card; AMD FSR 2 and 3 are coming soon.", "Su questa scheda il gioco funziona normalmente con il suo antialiasing. Il DLSS richiede una NVIDIA RTX; AMD FSR 2 e 3 arriveranno presto.", "На этой карте игра работает как обычно, со своим сглаживанием. DLSS требует NVIDIA RTX; AMD FSR 2 и 3 скоро появятся.", "Le jeu fonctionne normalement sur cette carte avec son propre anticrénelage. Le DLSS demande une NVIDIA RTX ; AMD FSR 2 et 3 arrivent bientôt.", "El juego funciona normalmente en esta tarjeta con su propio antialiasing. DLSS necesita una NVIDIA RTX; AMD FSR 2 y 3 llegarán pronto." } },
+            { "home.gtx", new[] { "GTX mode: this card has no RT cores, so ray tracing is computed in the game's shaders.", "Modalità GTX: questa scheda non ha RT core, quindi il ray tracing è calcolato negli shader del gioco.", "Режим GTX: у карты нет RT-ядер, трассировка лучей считается в шейдерах игры.", "Mode GTX : cette carte n'a pas de cœurs RT, le ray tracing est calculé dans les shaders du jeu.", "Modo GTX: esta tarjeta no tiene núcleos RT, así que el trazado de rayos se calcula en los shaders del juego." } },
+            { "home.padsTitle", new[] { "Xbox and other controllers", "Pad Xbox e altri controller", "Xbox и другие геймпады", "Manettes Xbox et autres", "Mandos de Xbox y otros" } },
+            { "home.pads", new[] {
+                "Tilt: hold Back (View) and push the right stick.\r\nTouchpad swipe: hold Back and flick the left stick.\r\nTouchpad button: Back. The last controller you use plays.",
+                "Inclinare: tieni Back (View) e spingi la levetta destra.\r\nSwipe sul touchpad: tieni Back e dai un colpetto alla levetta sinistra.\r\nTasto touchpad: Back. Gioca l'ultimo pad che usi.",
+                "Наклон: удерживайте Back (View) и двигайте правый стик.\r\nСвайп по тачпаду: удерживайте Back и резко двиньте левый стик.\r\nКнопка тачпада: Back. Играет последний использованный геймпад.",
+                "Incliner : maintenez Back (View) et poussez le stick droit.\r\nGlisser sur le pavé tactile : maintenez Back et donnez un coup de stick gauche.\r\nBouton du pavé tactile : Back. La dernière manette utilisée joue.",
+                "Inclinar: mantén Back (View) y empuja el stick derecho.\r\nDeslizar en el panel táctil: mantén Back y mueve rápido el stick izquierdo.\r\nBotón del panel táctil: Back. Juega el último mando que uses." } },
+            { "dialog.dumpFolder", new[] { "Folder of your decrypted Astro's Playroom dump (PPSA01325, with eboot.bin and sce_sys)", "Cartella del tuo dump decriptato di Astro's Playroom (PPSA01325, con eboot.bin e sce_sys)", "Папка вашего расшифрованного дампа Astro's Playroom (PPSA01325, с eboot.bin и sce_sys)", "Dossier de votre dump déchiffré d'Astro's Playroom (PPSA01325, avec eboot.bin et sce_sys)", "Carpeta de tu dump descifrado de Astro's Playroom (PPSA01325, con eboot.bin y sce_sys)" } },
+            { "dialog.zar", new[] { "Your Astro's Playroom dump packed as a .zar archive (PPSA01325)", "Il tuo dump di Astro's Playroom in un archivio .zar (PPSA01325)", "Ваш дамп Astro's Playroom в архиве .zar (PPSA01325)", "Votre dump d'Astro's Playroom en archive .zar (PPSA01325)", "Tu dump de Astro's Playroom en un archivo .zar (PPSA01325)" } },
+            { "convert.title", new[] { "Converting Astro's Playroom", "Conversione di Astro's Playroom", "Конвертация Astro's Playroom", "Conversion d'Astro's Playroom", "Convirtiendo Astro's Playroom" } },
+            { "convert.done", new[] { "Done: press Play.", "Fatto: premi Gioca.", "Готово: нажмите «Играть».", "Terminé : appuyez sur Jouer.", "Listo: pulsa Jugar." } },
+            { "convert.failed", new[] { "The conversion did not finish (see the lines above).", "La conversione non è finita (vedi le righe sopra).", "Конвертация не завершилась (см. строки выше).", "La conversion n'a pas abouti (voir les lignes ci-dessus).", "La conversión no terminó (mira las líneas de arriba)." } },
+            { "convert.missingInstaller", new[] { "install.ps1 is missing beside PlayroomNative.exe.", "Manca install.ps1 accanto a PlayroomNative.exe.", "Рядом с PlayroomNative.exe нет install.ps1.", "install.ps1 manque à côté de PlayroomNative.exe.", "Falta install.ps1 junto a PlayroomNative.exe." } },
+            { "play.logHint", new[] { "The log is in the Logs folder.", "Il log è nella cartella Logs.", "Журнал находится в папке Logs.", "Le journal est dans le dossier Logs.", "El registro está en la carpeta Logs." } },
+
+            // Graphics
+            { "g.resolution", new[] { "Resolution", "Risoluzione", "Разрешение", "Résolution", "Resolución" } },
+            { "g.resolution.d", new[] { "2560x1440 or more makes the game render at 4K. Type WIDTHxHEIGHT for another size.", "Da 2560x1440 in su il gioco disegna in 4K. Scrivi LARGHEZZAxALTEZZA per un'altra misura.", "При 2560x1440 и выше игра рисует в 4K. Введите ШИРИНАxВЫСОТА для другого размера.", "À partir de 2560x1440, le jeu dessine en 4K. Tapez LARGEURxHAUTEUR pour une autre taille.", "Desde 2560x1440 el juego dibuja en 4K. Escribe ANCHOxALTO para otro tamaño." } },
+            { "g.window", new[] { "Window mode", "Modalità finestra", "Режим окна", "Mode d'affichage", "Modo de ventana" } },
+            { "g.window.d", new[] { "F11 switches full screen while the game runs.", "F11 passa a schermo intero mentre giochi.", "F11 переключает полноэкранный режим во время игры.", "F11 bascule en plein écran pendant le jeu.", "F11 cambia a pantalla completa durante el juego." } },
+            { "g.fps", new[] { "Frame rate limit", "Limite FPS", "Ограничение FPS", "Limite d'images", "Límite de FPS" } },
+            { "g.fps.d", new[] { "The game speed follows real time at any limit.", "La velocità del gioco segue il tempo reale con qualsiasi limite.", "Скорость игры соответствует реальному времени при любом ограничении.", "La vitesse du jeu suit le temps réel quelle que soit la limite.", "La velocidad del juego sigue el tiempo real con cualquier límite." } },
+            { "g.vsync", new[] { "VSync", "VSync", "VSync", "VSync", "VSync" } },
+            { "g.upscale", new[] { "Upscale type", "Tipo di upscaling", "Тип масштабирования", "Type de mise à l'échelle", "Tipo de escalado" } },
+            { "g.dlssMode", new[] { "DLSS mode", "Modalità DLSS", "Режим DLSS", "Mode DLSS", "Modo DLSS" } },
+            { "g.dlssMode.d", new[] { "Quality and Ultra Performance are tested; Balanced and Performance are experimental.", "Quality e Ultra Performance sono provati; Balanced e Performance sono sperimentali.", "Quality и Ultra Performance проверены; Balanced и Performance экспериментальные.", "Quality et Ultra Performance sont testés ; Balanced et Performance sont expérimentaux.", "Quality y Ultra Performance están probados; Balanced y Performance son experimentales." } },
+            { "g.filter", new[] { "Output filter", "Filtro di uscita", "Фильтр вывода", "Filtre de sortie", "Filtro de salida" } },
+            { "g.filter.d", new[] { "For when the window is larger than the game's image.", "Per quando la finestra è più grande dell'immagine del gioco.", "Когда окно больше изображения игры.", "Quand la fenêtre est plus grande que l'image du jeu.", "Para cuando la ventana es más grande que la imagen del juego." } },
+            { "g.hdr", new[] { "HDR output (when the display supports it)", "Uscita HDR (se lo schermo la supporta)", "Вывод HDR (если дисплей поддерживает)", "Sortie HDR (si l'écran la prend en charge)", "Salida HDR (si la pantalla la admite)" } },
+            { "g.stretch", new[] { "Stretch to the window", "Adatta alla finestra", "Растянуть на окно", "Étirer à la fenêtre", "Estirar a la ventana" } },
+            { "g.indicator", new[] { "Hide NVIDIA's \"DLSS\" text in games (switched on in Windows)", "Nascondi la scritta \"DLSS\" di NVIDIA nei giochi (accesa in Windows)", "Скрыть надпись NVIDIA «DLSS» в играх (включена в Windows)", "Masquer le texte « DLSS » de NVIDIA dans les jeux (activé dans Windows)", "Ocultar el texto «DLSS» de NVIDIA en los juegos (activado en Windows)" } },
+            { "g.indicator.off", new[] { "NVIDIA's DLSS indicator is off.", "L'indicatore DLSS di NVIDIA è spento.", "Индикатор DLSS от NVIDIA выключен.", "L'indicateur DLSS de NVIDIA est désactivé.", "El indicador DLSS de NVIDIA está apagado." } },
+            { "g.indicator.d", new[] { "Set by the NVIDIA app, Profile Inspector or DLSS Swapper for every game. Windows asks for administrator rights once.", "Lo accendono l'app NVIDIA, Profile Inspector o DLSS Swapper per tutti i giochi. Windows chiede i permessi di amministratore una volta.", "Включается приложением NVIDIA, Profile Inspector или DLSS Swapper для всех игр. Windows один раз запросит права администратора.", "Activé par l'application NVIDIA, Profile Inspector ou DLSS Swapper pour tous les jeux. Windows demande une fois les droits d'administrateur.", "Lo activan la app de NVIDIA, Profile Inspector o DLSS Swapper para todos los juegos. Windows pide permisos de administrador una vez." } },
+            { "res.auto", new[] { "Follow the display", "Come lo schermo", "Как у дисплея", "Comme l'écran", "Como la pantalla" } },
+            { "win.windowed", new[] { "Windowed", "In finestra", "В окне", "Fenêtré", "En ventana" } },
+            { "win.fullscreen", new[] { "Fullscreen", "Schermo intero", "Полный экран", "Plein écran", "Pantalla completa" } },
+            { "win.borderless", new[] { "Borderless window", "Finestra senza bordi", "Окно без рамки", "Fenêtre sans bordure", "Ventana sin bordes" } },
+            { "fps.none", new[] { "No limit (about 60)", "Nessun limite (circa 60)", "Без ограничения (около 60)", "Aucune limite (environ 60)", "Sin límite (unos 60)" } },
+            { "fps.30", new[] { "30 FPS (steadiest)", "30 FPS (più stabile)", "30 FPS (стабильнее всего)", "30 FPS (le plus stable)", "30 FPS (más estable)" } },
+            { "vsync.off", new[] { "Off (low latency, default)", "Off (bassa latenza, predefinito)", "Выкл. (низкая задержка, по умолчанию)", "Désactivé (faible latence, par défaut)", "Desactivado (baja latencia, por defecto)" } },
+            { "vsync.on", new[] { "On (waits for the display)", "On (aspetta lo schermo)", "Вкл. (ждёт дисплей)", "Activé (attend l'écran)", "Activado (espera a la pantalla)" } },
+            { "vsync.tear", new[] { "Off (may tear)", "Off (può strappare)", "Выкл. (возможны разрывы)", "Désactivé (peut déchirer)", "Desactivado (puede haber tearing)" } },
+            { "up.original", new[] { "Game Original (TAA)", "Originale del gioco (TAA)", "Как в игре (TAA)", "Original du jeu (TAA)", "Original del juego (TAA)" } },
+            { "filter.off", new[] { "Off", "Off", "Выкл.", "Désactivé", "Desactivado" } },
+            { "filter.fsr", new[] { "AMD FSR 1 + sharpening", "AMD FSR 1 + nitidezza", "AMD FSR 1 + резкость", "AMD FSR 1 + netteté", "AMD FSR 1 + nitidez" } },
+            { "filter.cmaa2", new[] { "CMAA2 anti-aliasing", "Antialiasing CMAA2", "Сглаживание CMAA2", "Anticrénelage CMAA2", "Antialiasing CMAA2" } },
+            { "filter.rcas", new[] { "Sharpening only", "Solo nitidezza", "Только резкость", "Netteté seule", "Solo nitidez" } },
+
+            // Controls
+            { "c.mouse", new[] { "Mouse camera speed", "Velocità telecamera col mouse", "Скорость камеры мышью", "Vitesse de la caméra à la souris", "Velocidad de cámara con el ratón" } },
+            { "c.mouse.d", new[] { "The middle mouse button (or F7) captures the mouse as the camera.", "Il tasto centrale del mouse (o F7) usa il mouse come telecamera.", "Средняя кнопка мыши (или F7) захватывает мышь для камеры.", "Le bouton du milieu (ou F7) capture la souris comme caméra.", "El botón central del ratón (o F7) captura el ratón como cámara." } },
+            { "c.mouseTouch", new[] { "Touchpad swipe with the mouse (free cursor + left-button drag)", "Swipe del touchpad col mouse (cursore libero + trascina col tasto sinistro)", "Свайп тачпада мышью (свободный курсор + перетаскивание левой кнопкой)", "Glisser sur le pavé tactile à la souris (curseur libre + glisser clic gauche)", "Deslizar el panel táctil con el ratón (cursor libre + arrastrar con clic izquierdo)" } },
+            { "c.mouseTilt", new[] { "Mouse also tilts the controller (mouse captured)", "Il mouse inclina anche il controller (mouse catturato)", "Мышь также наклоняет геймпад (мышь захвачена)", "La souris incline aussi la manette (souris capturée)", "El ratón también inclina el mando (ratón capturado)" } },
+            { "c.mouseTiltStrength", new[] { "Mouse tilt strength", "Forza inclinazione mouse", "Сила наклона мышью", "Force d'inclinaison à la souris", "Fuerza de inclinación con ratón" } },
+            { "c.stick", new[] { "Xbox and other pads: Back + right stick tilts, Back + left stick swipes the touchpad", "Pad Xbox e altri: Back + levetta destra inclina, Back + levetta sinistra fa lo swipe sul touchpad", "Xbox и другие: Back + правый стик — наклон, Back + левый стик — свайп по тачпаду", "Xbox et autres : Back + stick droit incline, Back + stick gauche glisse sur le pavé tactile", "Xbox y otros: Back + stick derecho inclina, Back + stick izquierdo desliza en el panel táctil" } },
+            { "c.stick.d", new[] { "For controllers without a motion sensor or a touchpad. Back alone is the touchpad button. DualSense, DualShock 4 and Switch Pro use their own.", "Per i controller senza sensore di movimento o touchpad. Back da solo è il tasto del touchpad. DualSense, DualShock 4 e Switch Pro usano i propri.", "Для геймпадов без датчика движения или тачпада. Back сам по себе — кнопка тачпада. DualSense, DualShock 4 и Switch Pro используют свои.", "Pour les manettes sans capteur de mouvement ni pavé tactile. Back seul est le bouton du pavé tactile. DualSense, DualShock 4 et Switch Pro utilisent les leurs.", "Para mandos sin sensor de movimiento ni panel táctil. Back solo es el botón del panel táctil. DualSense, DualShock 4 y Switch Pro usan los suyos." } },
+            { "c.tilt", new[] { "Tilt angle (degrees)", "Angolo di inclinazione (gradi)", "Угол наклона (градусы)", "Angle d'inclinaison (degrés)", "Ángulo de inclinación (grados)" } },
+            { "c.tilt.d", new[] { "How far Back + right stick or the mouse tilts at full deflection. Lower is finer.", "Quanto inclina Back + levetta destra o il mouse a fondo corsa. Più basso è più preciso.", "Насколько наклоняет Back + правый стик или мышь при полном отклонении. Меньше — точнее.", "Inclinaison de Back + stick droit ou de la souris à fond. Plus bas, plus précis.", "Cuánto inclina Back + stick derecho o el ratón al máximo. Más bajo es más preciso." } },
+            { "c.mic", new[] { "Microphone", "Microfono", "Микрофон", "Microphone", "Micrófono" } },
+            { "c.mic.default", new[] { "Windows default", "Predefinito di Windows", "По умолчанию Windows", "Par défaut de Windows", "Predeterminado de Windows" } },
+            { "c.mic.d", new[] { "The game asks you to blow into it in a few places. A DualSense on USB is a microphone too.", "In alcuni punti il gioco ti chiede di soffiare. Anche una DualSense via USB è un microfono.", "В некоторых местах игра просит подуть в микрофон. DualSense по USB — тоже микрофон.", "Le jeu vous demande de souffler à quelques endroits. Une DualSense en USB est aussi un microphone.", "En algunos puntos el juego te pide soplar. Una DualSense por USB también es un micrófono." } },
+            { "c.touchKey", new[] { "Touchpad key (mouse captured)", "Tasto touchpad (mouse catturato)", "Клавиша тачпада (мышь захвачена)", "Touche du pavé tactile (souris capturée)", "Tecla del panel táctil (ratón capturado)" } },
+            { "c.touchKey.d", new[] { "Hold it and move the mouse to swipe the touchpad.", "Tienilo premuto e muovi il mouse per fare lo swipe sul touchpad.", "Удерживайте её и двигайте мышь для свайпа по тачпаду.", "Maintenez-la et bougez la souris pour glisser sur le pavé tactile.", "Mantenla pulsada y mueve el ratón para deslizar en el panel táctil." } },
+            { "c.triggers", new[] { "Adaptive trigger strength", "Forza dei grilletti adattivi", "Сила адаптивных курков", "Force des gâchettes adaptatives", "Fuerza de los gatillos adaptativos" } },
+            { "c.triggers.d", new[] { "DualSense resistance and trigger vibration, like the PS5's Trigger Effect Intensity: 0 off, 33 weak, 66 medium (PS5 default), 100 strong. Also scales Xbox trigger rumble.", "Resistenza e vibrazione dei grilletti DualSense, come l'Intensità effetto grilletti della PS5: 0 spento, 33 debole, 66 medio (default PS5), 100 forte. Vale anche per la vibrazione dei grilletti Xbox.", "Сопротивление и вибрация курков DualSense, как «Интенсивность эффекта курков» на PS5: 0 выкл., 33 слабо, 66 средне (по умолчанию на PS5), 100 сильно. Также для вибрации курков Xbox.", "Résistance et vibration des gâchettes DualSense, comme l'intensité des effets de gâchette de la PS5 : 0 désactivé, 33 faible, 66 moyen (par défaut sur PS5), 100 fort. S'applique aussi aux gâchettes Xbox.", "Resistencia y vibración de los gatillos DualSense, como la intensidad del efecto de gatillo de PS5: 0 apagado, 33 débil, 66 medio (por defecto en PS5), 100 fuerte. También escala la vibración de gatillos de Xbox." } },
+            { "c.vibration", new[] { "Vibration", "Vibrazione", "Вибрация", "Vibration", "Vibración" } },
+            { "c.vibration.d", new[] { "Vibration and haptics on every controller (100 = as the game asks, 0 = off).", "Vibrazione e aptica su tutti i controller (100 = come chiede il gioco, 0 = spenta).", "Вибрация и тактильная отдача на всех геймпадах (100 — как задумано, 0 — выкл.).", "Vibration et retour haptique sur toutes les manettes (100 = comme le jeu le demande, 0 = désactivé).", "Vibración y háptica en todos los mandos (100 = como pide el juego, 0 = apagado)." } },
+            { "c.padHaptics", new[] { "Xbox pad haptics", "Aptica pad Xbox", "Тактильная отдача Xbox", "Haptique manette Xbox", "Háptica de mando Xbox" } },
+            { "c.padHaptics.d", new[] { "Xbox and other pads: how strongly the DualSense's fine haptics reach the motors (20 by default). The game's own rumble is not affected.", "Pad Xbox e altri: quanto arrivano ai motori le vibrazioni fini della DualSense (20 di default). Il rumble del gioco non cambia.", "Xbox и другие: насколько сильно тонкая отдача DualSense передаётся на моторы (по умолчанию 20). Обычная вибрация игры не меняется.", "Manettes Xbox et autres : force des vibrations fines de la DualSense sur les moteurs (20 par défaut). Les vibrations du jeu ne changent pas.", "Mandos Xbox y otros: cuánto llegan a los motores las vibraciones finas de la DualSense (20 por defecto). La vibración propia del juego no cambia." } },
+            { "c.autoAssign", new[] { "The controller last connected or used is player 1", "Il controller collegato o usato per ultimo è il giocatore 1", "Последний подключённый или использованный геймпад — игрок 1", "La dernière manette connectée ou utilisée est le joueur 1", "El último mando conectado o usado es el jugador 1" } },
+            { "c.autoAssign.d", new[] { "Press a button on any connected controller to play with it.", "Premi un tasto su un controller collegato per giocare con quello.", "Нажмите кнопку на любом подключённом геймпаде, чтобы играть им.", "Appuyez sur un bouton d'une manette connectée pour jouer avec.", "Pulsa un botón en cualquier mando conectado para jugar con él." } },
+            { "key.off", new[] { "Off", "Spento", "Выкл.", "Désactivé", "Desactivado" } },
+            { "key.x1", new[] { "Mouse side button (back)", "Tasto laterale mouse (indietro)", "Боковая кнопка мыши (назад)", "Bouton latéral de la souris (arrière)", "Botón lateral del ratón (atrás)" } },
+            { "key.x2", new[] { "Mouse side button (forward)", "Tasto laterale mouse (avanti)", "Боковая кнопка мыши (вперёд)", "Bouton latéral de la souris (avant)", "Botón lateral del ratón (adelante)" } },
+            { "pct.off", new[] { "Off", "Spento", "Выкл.", "Désactivé", "Apagado" } },
+            { "pct.weak", new[] { "{0}% (weak)", "{0}% (debole)", "{0}% (слабо)", "{0}% (faible)", "{0}% (débil)" } },
+            { "pct.ps5", new[] { "{0}% (PS5 default)", "{0}% (default PS5)", "{0}% (как на PS5)", "{0}% (défaut PS5)", "{0}% (como PS5)" } },
+            { "pct.strong", new[] { "{0}% (strong)", "{0}% (forte)", "{0}% (сильно)", "{0}% (fort)", "{0}% (fuerte)" } },
+
+            // Advanced
+            { "a.gameLanguage", new[] { "Game language", "Lingua del gioco", "Язык игры", "Langue du jeu", "Idioma del juego" } },
+            { "a.followWindows", new[] { "Follow Windows", "Come Windows", "Как в Windows", "Comme Windows", "Como Windows" } },
+            { "a.overlay", new[] { "Performance overlay", "Overlay prestazioni", "Оверлей производительности", "Affichage des performances", "Superposición de rendimiento" } },
+            { "a.overlay.off", new[] { "Off (F10 shows it)", "Off (F10 lo mostra)", "Выкл. (F10 показывает)", "Désactivé (F10 l'affiche)", "Desactivado (F10 lo muestra)" } },
+            { "a.overlay.fps", new[] { "FPS page", "Pagina FPS", "Страница FPS", "Page FPS", "Página FPS" } },
+            { "a.overlay.full", new[] { "Detailed page", "Pagina dettagliata", "Подробная страница", "Page détaillée", "Página detallada" } },
+            { "a.shaders", new[] { "Shader compiling", "Compilazione shader", "Компиляция шейдеров", "Compilation des shaders", "Compilación de shaders" } },
+            { "a.shaders.d", new[] { "What the game does while a new graphics pipeline compiles. Quit from the game's menu to keep the compiled ones.", "Cosa fa il gioco mentre compila una nuova pipeline grafica. Esci dal menu del gioco per conservare quelle compilate.", "Что делает игра, пока компилируется новый графический конвейер. Выходите через меню игры, чтобы сохранить готовые.", "Ce que fait le jeu pendant la compilation d'un nouveau pipeline graphique. Quittez depuis le menu du jeu pour garder ceux déjà compilés.", "Lo que hace el juego mientras compila un nuevo pipeline gráfico. Sal desde el menú del juego para conservar los compilados." } },
+            { "a.shaders.default", new[] { "Default", "Predefinito", "По умолчанию", "Par défaut", "Predeterminado" } },
+            { "a.shaders.fewer", new[] { "Fewer stutters on a first run", "Meno scatti al primo avvio", "Меньше рывков при первом запуске", "Moins de saccades au premier lancement", "Menos tirones en la primera partida" } },
+            { "a.shaders.wait", new[] { "Always wait (no missing objects)", "Aspetta sempre (nessun oggetto mancante)", "Всегда ждать (без пропавших объектов)", "Toujours attendre (aucun objet manquant)", "Esperar siempre (sin objetos ausentes)" } },
+            { "a.gpu", new[] { "GPU (part of its name)", "GPU (parte del nome)", "GPU (часть названия)", "GPU (partie du nom)", "GPU (parte del nombre)" } },
+            { "a.gpu.d", new[] { "Empty: automatic. For example geforce or radeon.", "Vuoto: automatico. Per esempio geforce o radeon.", "Пусто — автоматически. Например, geforce или radeon.", "Vide : automatique. Par exemple geforce ou radeon.", "Vacío: automático. Por ejemplo geforce o radeon." } },
+            { "a.record", new[] { "Record frame times (Logs\\measure_...)", "Registra i tempi dei frame (Logs\\measure_...)", "Записывать время кадров (Logs\\measure_...)", "Enregistrer les temps d'image (Logs\\measure_...)", "Grabar tiempos de fotograma (Logs\\measure_...)" } },
+            { "a.notice", new[] { "Show the \"Compiling shaders\" notice in game", "Mostra l'avviso \"Compiling shaders\" in gioco", "Показывать в игре уведомление «Compiling shaders»", "Afficher l'avis « Compiling shaders » en jeu", "Mostrar el aviso «Compiling shaders» en el juego" } },
+            { "a.rt", new[] { "Hardware ray tracing (when the card has it)", "Ray tracing hardware (se la scheda lo ha)", "Аппаратная трассировка лучей (если есть у карты)", "Ray tracing matériel (si la carte l'a)", "Trazado de rayos por hardware (si la tarjeta lo tiene)" } },
+            { "a.rt.d", new[] { "Off computes the game's ray tracing in shaders on any card. Try it off if reflections look wrong or the game is unstable.", "Spento: il ray tracing del gioco viene calcolato negli shader, su qualsiasi scheda. Prova a spegnerlo se i riflessi sono strani o il gioco è instabile.", "Выкл.: трассировка считается в шейдерах на любой карте. Попробуйте выключить, если отражения неправильные или игра нестабильна.", "Désactivé : le ray tracing est calculé dans les shaders, sur toute carte. Essayez-le si les reflets semblent faux ou si le jeu est instable.", "Apagado: el trazado de rayos se calcula en shaders en cualquier tarjeta. Pruébalo si los reflejos se ven mal o el juego es inestable." } },
+            { "a.rt.gtx", new[] { "Hardware ray tracing (off: a GTX card has no RT cores)", "Ray tracing hardware (spento: una GTX non ha RT core)", "Аппаратная трассировка (выкл.: у GTX нет RT-ядер)", "Ray tracing matériel (désactivé : une GTX n'a pas de cœurs RT)", "Trazado de rayos por hardware (apagado: una GTX no tiene núcleos RT)" } },
+
+            // About
+            { "about.title", new[] { "About PlayroomNative", "Informazioni su PlayroomNative", "О PlayroomNative", "À propos de PlayroomNative", "Acerca de PlayroomNative" } },
+            { "about.version", new[] { "Version {0}", "Versione {0}", "Версия {0}", "Version {0}", "Versión {0}" } },
+            { "about.text", new[] {
+                "An unofficial PC port of Astro's Playroom (PS5, PPSA01325, 01.905.000) built on AnyKyty. It needs your own legally obtained, decrypted dump: no game files are included. Not affiliated with Sony Interactive Entertainment or Team ASOBI.",
+                "Un port PC non ufficiale di Astro's Playroom (PS5, PPSA01325, 01.905.000) basato su AnyKyty. Serve il tuo dump decriptato, ottenuto legalmente: non contiene file del gioco. Non affiliato a Sony Interactive Entertainment o Team ASOBI.",
+                "Неофициальный порт Astro's Playroom (PS5, PPSA01325, 01.905.000) для ПК на основе AnyKyty. Нужен ваш собственный законно полученный расшифрованный дамп: файлов игры здесь нет. Не связан с Sony Interactive Entertainment или Team ASOBI.",
+                "Un portage PC non officiel d'Astro's Playroom (PS5, PPSA01325, 01.905.000) basé sur AnyKyty. Il faut votre propre dump déchiffré, obtenu légalement : aucun fichier du jeu n'est inclus. Non affilié à Sony Interactive Entertainment ni à Team ASOBI.",
+                "Un port no oficial para PC de Astro's Playroom (PS5, PPSA01325, 01.905.000) basado en AnyKyty. Necesitas tu propio dump descifrado y obtenido legalmente: no incluye archivos del juego. Sin relación con Sony Interactive Entertainment ni Team ASOBI." } },
+            { "about.credits", new[] { "Thanks to", "Grazie a", "Благодарности", "Merci à", "Gracias a" } },
+            { "about.creditList", new[] {
+                "miomjon: NVIDIA DLSS, DualSense speaker and controller hot-plug\r\nsimnJS and boykopovar: AnyKyty and AnyPS5\r\nInoriRus and the KytyPS5 contributors: the Kyty graphics core, the trigger state fix\r\nyugendren: Kestrel's timestep patches\r\nEvery player who sent a report or a log",
+                "miomjon: NVIDIA DLSS, speaker DualSense e collegamento dei controller a caldo\r\nsimnJS e boykopovar: AnyKyty e AnyPS5\r\nInoriRus e i contributori di KytyPS5: il core grafico Kyty, la correzione dello stato dei grilletti\r\nyugendren: le patch di timestep di Kestrel\r\nTutti i giocatori che hanno mandato una segnalazione o un log",
+                "miomjon: NVIDIA DLSS, динамик DualSense и горячее подключение геймпадов\r\nsimnJS и boykopovar: AnyKyty и AnyPS5\r\nInoriRus и участники KytyPS5: графическое ядро Kyty, исправление состояния курков\r\nyugendren: патчи таймстепа Kestrel\r\nВсем игрокам, приславшим отчёт или журнал",
+                "miomjon : NVIDIA DLSS, haut-parleur DualSense et branchement à chaud des manettes\r\nsimnJS et boykopovar : AnyKyty et AnyPS5\r\nInoriRus et les contributeurs de KytyPS5 : le cœur graphique Kyty, la correction de l'état des gâchettes\r\nyugendren : les correctifs de pas de temps de Kestrel\r\nTous les joueurs qui ont envoyé un rapport ou un journal",
+                "miomjon: NVIDIA DLSS, altavoz DualSense y conexión de mandos en caliente\r\nsimnJS y boykopovar: AnyKyty y AnyPS5\r\nInoriRus y los colaboradores de KytyPS5: el núcleo gráfico Kyty, la corrección del estado de gatillos\r\nyugendren: los parches de paso de tiempo de Kestrel\r\nTodos los jugadores que enviaron un informe o un registro" } },
+            { "about.links", new[] { "Project page and reports", "Pagina del progetto e segnalazioni", "Страница проекта и отчёты", "Page du projet et signalements", "Página del proyecto e informes" } },
+            { "about.license", new[] { "Free software under the GNU GPL version 2. The background is your own game's art, read from your dump.", "Software libero con licenza GNU GPL versione 2. Lo sfondo è l'immagine del tuo gioco, letta dal tuo dump.", "Свободное ПО под лицензией GNU GPL версии 2. Фон — изображение из вашей игры, прочитанное из дампа.", "Logiciel libre sous GNU GPL version 2. Le fond est l'image de votre propre jeu, lue depuis votre dump.", "Software libre bajo la GNU GPL versión 2. El fondo es la imagen de tu propio juego, leída de tu dump." } },
+        };
+    }
+}

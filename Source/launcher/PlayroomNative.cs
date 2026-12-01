@@ -8,6 +8,7 @@
 //                                          convert your dump without a window (install.ps1 -Yes), printing
 //                                          "progress <0..1> <text>" lines; exit code 0 when it worked
 //   --game <dump folder>                   also accepted with --play and by the window: saved as the dump location
+//   --page <home|graphics|controls|advanced|about>   open the window on that section
 //   --settings <file>                      use another settings file (default: PlayroomNative.settings.json here)
 //   --print-env                            print the environment --play would give the game, and exit
 //   --unwrap <in> <out>, --prepare-eboot <elf>   the two conversion steps alone (checks of the C# port)
@@ -54,10 +55,17 @@ namespace PlayroomNative
             new[] { "stickGyro", "1" },              // 1: pads without motion sensors: Back + right stick turns it -> ANYPS5_STICK_GYRO
             new[] { "microphone", "" },              // empty: Windows default; else a capture device name -> ANYPS5_AUDIO_IN_DEVICE
             new[] { "rumble", "100" },               // 0 .. 100 %                   -> ANYPS5_RUMBLE
+            new[] { "padHaptics", "20" },            // 0 .. 100 %, the DualSense's fine haptics on other pads' motors -> ANYPS5_HAPTICS_RUMBLE
+            new[] { "triggerStrength", "66" },       // 0 .. 100 % adaptive trigger effects (PS5 default: Medium) -> ANYPS5_TRIGGER_STRENGTH
+            new[] { "tiltDegrees", "45" },           // 10 .. 90, Back + right stick / mouse tilt at full deflection -> ANYPS5_TILT_MAX_DEGREES
+            new[] { "padAutoAssign", "1" },          // 1: the controller last connected or used is player 1 -> ANYPS5_PAD_AUTO_ASSIGN
+            new[] { "nativeRt", "1" },               // 0: ray tracing emulated in shaders, not on RT cores -> KYTY_NATIVE_RT
             new[] { "language", "auto" },            // auto | console language number -> ANYPS5_LANGUAGE
             new[] { "overlay", "0" },                // 0 | 1 | 2                    -> ANYPS5_OVERLAY
             new[] { "compileNotice", "1" },          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
-            new[] { "record", "0" },                 // 1: frame telemetry and session log in Logs\measure_<time>
+            new[] { "record", "0" },
+            new[] { "uiLanguage", "auto" },          // launcher language: auto | en | it | ru | fr | es
+            new[] { "launcherFullscreen", "0" },     // 1: the launcher window opens full screen (F11 switches)                 // 1: frame telemetry and session log in Logs\measure_<time>
         };
 
         public readonly Dictionary<string, string> Values = new Dictionary<string, string>();
@@ -244,12 +252,23 @@ namespace PlayroomNative
                 env["ANYPS5_MOUSE_GYRO_SCALE"] = Math.Max(0.1, Math.Min(3.0, gyroScale)).ToString("0.0#", CultureInfo.InvariantCulture);
             var touchKey = settings["touchKey"].Trim();
             if (touchKey.Length > 0 && touchKey != "off") env["ANYPS5_MOUSE_TOUCH_KEY"] = touchKey;
-            if (settings["stickGyro"] != "0") env["ANYPS5_STICK_GYRO"] = "1";
+            if (settings["stickGyro"] != "0") { env["ANYPS5_STICK_GYRO"] = "1"; env["ANYPS5_STICK_TOUCH"] = "1"; }
             // A microphone that is not plugged in now would leave the game without one: use the Windows default then.
             var microphone = settings["microphone"].Trim();
             if (microphone.Length > 0 && Microphones.Names().Contains(microphone)) env["ANYPS5_AUDIO_IN_DEVICE"] = microphone;
             int rumble;
             if (int.TryParse(settings["rumble"], out rumble) && rumble >= 0 && rumble < 100) env["ANYPS5_RUMBLE"] = rumble.ToString();
+            int padHaptics;
+            if (int.TryParse(settings["padHaptics"], out padHaptics))
+                env["ANYPS5_HAPTICS_RUMBLE"] = Math.Max(0, Math.Min(100, padHaptics)).ToString(CultureInfo.InvariantCulture);
+            int triggerStrength;
+            if (int.TryParse(settings["triggerStrength"].Trim().TrimEnd('%'), out triggerStrength))
+                env["ANYPS5_TRIGGER_STRENGTH"] = Math.Max(0, Math.Min(100, triggerStrength)).ToString(CultureInfo.InvariantCulture);
+            int tiltDegrees;
+            if (int.TryParse(settings["tiltDegrees"], out tiltDegrees) && tiltDegrees != 45)
+                env["ANYPS5_TILT_MAX_DEGREES"] = Math.Max(10, Math.Min(90, tiltDegrees)).ToString(CultureInfo.InvariantCulture);
+            if (settings["padAutoAssign"] == "0") env["ANYPS5_PAD_AUTO_ASSIGN"] = "0";
+            if (settings["nativeRt"] == "0" || GraphicsCards.SoftwareRayTracing(settings["gpu"])) env["KYTY_NATIVE_RT"] = "0";
             var language = settings["language"].Trim().ToLowerInvariant();
             int languageNumber;
             if (language == "auto") env["ANYPS5_LANGUAGE"] = "auto";
@@ -326,7 +345,7 @@ namespace PlayroomNative
         {
             Game.Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             string settingsPath = Path.Combine(Game.Root, "PlayroomNative.settings.json");
-            string game = null;
+            string game = null, page = "home";
             bool play = false, prepare = false, printEnv = false;
             for (int index = 0; index < args.Length; ++index)
             {
@@ -345,6 +364,7 @@ namespace PlayroomNative
                     catch (Exception error) { Console.Error.WriteLine(error.Message); return 1; }
                 }
                 else if (arg == "--game" && index + 1 < args.Length) game = args[++index];
+                else if (arg == "--page" && index + 1 < args.Length) page = args[++index].ToLowerInvariant();
                 else if (arg == "--settings" && index + 1 < args.Length) settingsPath = Path.GetFullPath(args[++index]);
                 else if (arg == "--help" || arg == "/?") { Console.WriteLine("PlayroomNative.exe [--play | --prepare] [--game <dump folder>] [--settings <file>]"); return 0; }
                 else { Console.Error.WriteLine("Unknown argument: " + args[index]); return 2; }
@@ -383,7 +403,7 @@ namespace PlayroomNative
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new LauncherForm(settings));
+            Application.Run(new MainWindow(settings, page));
             return 0;
         }
 
@@ -435,461 +455,39 @@ namespace PlayroomNative
         }
     }
 
-    sealed class LauncherForm : Form
+    // NVIDIA's DLSS indicator: a registry value that makes NVIDIA's DLSS write its details in a corner of every game.
+    static class NvidiaIndicator
     {
-        readonly Settings settings;
-        readonly TextBox dumpBox = new TextBox();
-        readonly Label status = new Label();
-        readonly ComboBox resolution = new ComboBox(), window = new ComboBox(), fps = new ComboBox(), present = new ComboBox(),
-            upscaleType = new ComboBox(), dlssMode = new ComboBox(), frameGeneration = new ComboBox(),
-            outputFilter = new ComboBox(), pipelines = new ComboBox(), language = new ComboBox(),
-            overlay = new ComboBox(), microphone = new ComboBox(), touchKey = new ComboBox();
-        readonly CheckBox hdr = new CheckBox(), stretch = new CheckBox(), touchpad = new CheckBox(), record = new CheckBox(),
-            compileNotice = new CheckBox(), mouseGyro = new CheckBox(), stickGyro = new CheckBox();
-        readonly NumericUpDown sensitivity = new NumericUpDown(), rumble = new NumericUpDown(), gyroScale = new NumericUpDown();
-        readonly TextBox gpu = new TextBox();
-        readonly Button play = new Button(), convert = new Button();
-        readonly ToolTip tips = new ToolTip();
+        const string KeyPath = @"SOFTWARE\NVIDIA Corporation\Global\NGXCore";
 
-        static readonly string[][] Resolutions = {
-            new[] { "auto", "Follow the display" }, new[] { "1920x1080", "1920 x 1080" }, new[] { "2560x1440", "2560 x 1440" },
-            new[] { "3840x2160", "3840 x 2160 (4K)" } };
-        static readonly string[][] Windows = { new[] { "windowed", "Windowed" }, new[] { "fullscreen", "Fullscreen" }, new[] { "borderless", "Borderless window" } };
-        static readonly string[][] FpsLimits = { new[] { "0", "No limit (about 60)" }, new[] { "60", "60 FPS" }, new[] { "30", "30 FPS (steadiest)" } };
-        static readonly string[][] PresentModes = { new[] { "Mailbox", "Off (low latency, default)" }, new[] { "Fifo", "On (waits for the display)" }, new[] { "Immediate", "Off (may tear)" } };
-        static readonly string[][] UpscaleTypes = { new[] { "original", "Game Original (TAA)" }, new[] { "dlss", "DLSS" } };
-        static readonly string[][] DlssModes = {
-            new[] { "quality", "Quality" }, new[] { "balanced", "Balanced" }, new[] { "performance", "Performance" },
-            new[] { "ultra-performance", "Ultra Performance" } };
-        static readonly string[][] FrameGenerationModes = {
-            new[] { "off", "Off" }, new[] { "2x", "2×" }, new[] { "3x", "3×" }, new[] { "4x", "4×" },
-            new[] { "5x", "5×" }, new[] { "6x", "6×" } };
-        static readonly string[][] OutputFilters = { new[] { "off", "Off" }, new[] { "fsr", "AMD FSR 1 + sharpening" }, new[] { "cmaa2", "CMAA2 anti-aliasing" }, new[] { "rcas", "Sharpening only" } };
-        static readonly string[][] PipelineModes = { new[] { "default", "Default" }, new[] { "2", "Fewer stutters on a first run" }, new[] { "0", "Always wait (no missing objects)" } };
-        static readonly string[][] Languages = {
-            new[] { "auto", "Follow Windows" }, new[] { "1", "English (US)" }, new[] { "18", "English (UK)" }, new[] { "5", "Italian" },
-            new[] { "2", "French" }, new[] { "4", "German" }, new[] { "3", "Spanish" }, new[] { "20", "Spanish (Latin America)" },
-            new[] { "7", "Portuguese (Portugal)" }, new[] { "17", "Portuguese (Brazil)" }, new[] { "6", "Dutch" }, new[] { "8", "Russian" },
-            new[] { "16", "Polish" }, new[] { "0", "Japanese" }, new[] { "9", "Korean" }, new[] { "11", "Chinese (Simplified)" },
-            new[] { "10", "Chinese (Traditional)" } };
-        static readonly string[][] TouchKeys = { new[] { "Left Alt", "Left Alt" }, new[] { "Left Ctrl", "Left Ctrl" }, new[] { "CapsLock", "Caps Lock" },
-            new[] { "Mouse X1", "Mouse side button (back)" }, new[] { "Mouse X2", "Mouse side button (forward)" }, new[] { "off", "Off" } };
-        static readonly string[][] Overlays = { new[] { "0", "Off (F10 shows it)" }, new[] { "1", "FPS page" }, new[] { "2", "Detailed page" } };
-
-        public LauncherForm(Settings settings)
+        public static bool On()
         {
-            this.settings = settings;
-            Text = "PlayroomNative - Astro's Playroom";
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            StartPosition = FormStartPosition.CenterScreen;
-            Font = new Font("Segoe UI", 9f);
-            AutoScaleMode = AutoScaleMode.Dpi;
-            ClientSize = new Size(560, 610);
-
-            var y = 12;
-            var gameBox = Group("Game", ref y, 92);
-            AddLabel(gameBox, "Dump", 24);
-            dumpBox.SetBounds(60, 21, 330, 23);
-            dumpBox.Text = settings["dumpDir"];
-            dumpBox.TextChanged += delegate { RefreshStatus(); };
-            gameBox.Controls.Add(dumpBox);
-            tips.SetToolTip(dumpBox, "Your dump folder (with eboot.bin and sce_sys), or its .zar archive.");
-            var browse = new Button { Text = "Folder..." };
-            browse.SetBounds(396, 20, 70, 25);
-            browse.Click += delegate { Browse(); };
-            gameBox.Controls.Add(browse);
-            var browseZar = new Button { Text = ".zar..." };
-            browseZar.SetBounds(470, 20, 66, 25);
-            browseZar.Click += delegate { BrowseArchive(); };
-            gameBox.Controls.Add(browseZar);
-            tips.SetToolTip(browseZar, "A dump packed as one ZArchive (.zar) file; the game reads its data from the archive.");
-            status.SetBounds(12, 56, 420, 30);
-            gameBox.Controls.Add(status);
-            convert.SetBounds(446, 55, 90, 27);
-            convert.Click += delegate { Convert(); };
-            gameBox.Controls.Add(convert);
-
-            var graphics = Group("Graphics", ref y, 260);
-            int row = 24;
-            AddChoice(graphics, "Resolution", resolution, Resolutions, "resolution", ref row, true,
-                "Output resolution reported to the game. 2560x1440 or more makes the game render at 4K. Type WIDTHxHEIGHT for another size.");
-            AddChoice(graphics, "Window", window, Windows, "window", ref row, false, "F11 switches fullscreen while the game runs.");
-            AddChoice(graphics, "Frame rate limit", fps, FpsLimits, "fpsLimit", ref row, false, "The game speed follows real time at any frame rate.");
-            AddChoice(graphics, "VSync", present, PresentModes, "presentMode", ref row, false, "On removes tearing and adds a little input delay.");
-            AddChoice(graphics, "Upscale type", upscaleType, UpscaleTypes, "upscaleType", ref row, false,
-                "Use the original temporal antialiasing or NVIDIA DLSS Super Resolution.");
-            AddChoice(graphics, "DLSS mode", dlssMode, DlssModes, "dlssMode", ref row, false,
-                "Changes the scene render resolution with DLSS selected.");
-            var dlssCapable = GraphicsCards.DlssCapable(settings["gpu"]);
-            if (!dlssCapable)
+            try
             {
-                upscaleType.SelectedIndex = 0;
-                upscaleType.Enabled = false;
-                tips.SetToolTip(upscaleType, "DLSS needs an NVIDIA RTX graphics card; this PC uses the game's own antialiasing.");
-            }
-            dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss";
-            upscaleType.SelectedIndexChanged += delegate { dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss"; };
-            // Frame Generation stays out of the window until NVIDIA's DLSS-G works in AnyKyty (see DlssProfiles / CHANGELOG).
-            frameGeneration.Tag = FrameGenerationModes;
-            frameGeneration.Items.Add(FrameGenerationModes[0][1]);
-            frameGeneration.SelectedIndex = 0;
-            AddChoice(graphics, "Output filter", outputFilter, OutputFilters, "upscale", ref row, false,
-                "Presentation filter for when the window is larger than the game's image.");
-            if (!dlssCapable)
-            {
-                // Not an NVIDIA RTX card (AMD, Intel, older NVIDIA): say plainly why DLSS is off and what is coming.
-                var notice = new Label
+                using (var root = Microsoft.Win32.RegistryKey.OpenBaseKey(Microsoft.Win32.RegistryHive.LocalMachine, Microsoft.Win32.RegistryView.Registry64))
+                using (var key = root.OpenSubKey(KeyPath))
                 {
-                    Text = "DLSS needs an NVIDIA RTX card.\r\nAMD FSR 2 and 3 are coming soon!",
-                    Font = new Font(Font.FontFamily, 12f, FontStyle.Bold),
-                    ForeColor = Color.FromArgb(200, 40, 40),
-                    AutoSize = false,
-                };
-                notice.SetBounds(12, row, 512, 46);
-                graphics.Controls.Add(notice);
-                row += 50;
-                graphics.Height += 50;
-                y += 50;   // the groups below start lower
-            }
-            hdr.Text = "HDR output (when the display supports it)";
-            hdr.SetBounds(12, row, 270, 22);
-            hdr.Checked = settings["hdr"] == "1";
-            graphics.Controls.Add(hdr);
-            stretch.Text = "Stretch to the window";
-            stretch.SetBounds(300, row, 200, 22);
-            stretch.Checked = settings["stretch"] == "1";
-            graphics.Controls.Add(stretch);
-
-            var controls = Group("Controls", ref y, 200);
-            AddLabel(controls, "Mouse speed", 24);
-            sensitivity.SetBounds(160, 21, 70, 23);
-            sensitivity.DecimalPlaces = 1;
-            sensitivity.Increment = 0.5m;
-            sensitivity.Minimum = 0.1m;
-            sensitivity.Maximum = 10m;
-            sensitivity.Value = Clamp(settings["mouseSensitivity"], 0.1m, 10m, 4m);
-            controls.Controls.Add(sensitivity);
-            tips.SetToolTip(sensitivity, "Camera speed with the mouse (middle button or F7 captures the mouse).");
-            AddLabel(controls, "Vibration %", 24, 300);
-            rumble.SetBounds(400, 21, 70, 23);
-            rumble.Minimum = 0;
-            rumble.Maximum = 100;
-            rumble.Increment = 10;
-            rumble.Value = Clamp(settings["rumble"], 0, 100, 100);
-            controls.Controls.Add(rumble);
-            touchpad.Text = "Touchpad swipe with the mouse (free cursor + left-button drag)";
-            touchpad.SetBounds(12, 54, 420, 22);
-            touchpad.Checked = settings["mouseTouchpad"] != "0";
-            controls.Controls.Add(touchpad);
-            mouseGyro.Text = "Mouse also tilts the controller (motion sections, mouse captured)";
-            mouseGyro.SetBounds(12, 80, 380, 22);
-            AddLabel(controls, "Strength", 83, 400);
-            gyroScale.SetBounds(460, 80, 60, 23);
-            gyroScale.DecimalPlaces = 1;
-            gyroScale.Increment = 0.1m;
-            gyroScale.Minimum = 0.1m;
-            gyroScale.Maximum = 3m;
-            gyroScale.Value = Clamp(settings["mouseGyroScale"], 0.1m, 3m, 0.5m);
-            controls.Controls.Add(gyroScale);
-            tips.SetToolTip(gyroScale, "How far the mouse tilts the controller: 1 is AnyKyty's own scale, lower is gentler.");
-            mouseGyro.Checked = settings["mouseGyro"] == "1";
-            controls.Controls.Add(mouseGyro);
-            tips.SetToolTip(mouseGyro, "While the mouse is the camera (middle button or F7), moving it also turns the controller's motion sensor.");
-            stickGyro.Text = "Pads without motion sensors: hold Back + right stick to tilt";
-            stickGyro.SetBounds(12, 106, 500, 22);
-            stickGyro.Checked = settings["stickGyro"] != "0";
-            controls.Controls.Add(stickGyro);
-            tips.SetToolTip(stickGyro, "Xbox and other pads: Back (View) held with the right stick turns the motion sensor instead of the camera. DualSense, DualShock 4 and Switch Pro use their own sensor.");
-            int touchRow = 165;
-            AddLabel(controls, "Microphone", 138);
-            microphone.SetBounds(160, 135, 370, 23);
-            microphone.DropDownStyle = ComboBoxStyle.DropDownList;
-            microphone.Items.Add("Windows default");
-            foreach (var name in Microphones.Names()) microphone.Items.Add(name);
-            if (settings["microphone"].Length > 0 && !microphone.Items.Contains(settings["microphone"])) microphone.Items.Add(settings["microphone"]);
-            microphone.SelectedIndex = settings["microphone"].Length > 0 ? microphone.Items.IndexOf(settings["microphone"]) : 0;
-            controls.Controls.Add(microphone);
-            AddChoice(controls, "Touchpad key", touchKey, TouchKeys, "touchKey", ref touchRow, false,
-                "With the mouse captured (middle button or F7), hold this key and move the mouse to swipe the touchpad.");
-            tips.SetToolTip(microphone, "The game asks you to blow into the microphone in a few places. A DualSense on USB is a microphone too. One that is not plugged in when the game starts falls back to the Windows default.");
-
-            var advanced = Group("Advanced", ref y, 186);
-            row = 24;
-            AddChoice(advanced, "Game language", language, Languages, "language", ref row, false, "Console language the game uses.");
-            AddChoice(advanced, "Performance overlay", overlay, Overlays, "overlay", ref row, false, "F10 cycles the overlay in game.");
-            AddChoice(advanced, "Shader compiling", pipelines, PipelineModes, "pipelines", ref row, false,
-                "What the game does while a new graphics pipeline compiles.");
-            AddLabel(advanced, "GPU (part of its name)", row + 3);
-            gpu.SetBounds(160, row, 160, 23);
-            gpu.Text = settings["gpu"];
-            advanced.Controls.Add(gpu);
-            tips.SetToolTip(gpu, "Empty: automatic. For example geforce or radeon.");
-            record.Text = "Record frame times (Logs\\measure_...)";
-            record.SetBounds(330, row + 1, 220, 22);
-            record.Checked = settings["record"] == "1";
-            advanced.Controls.Add(record);
-            compileNotice.Text = "Show the \"Compiling shaders\" notice in game";
-            compileNotice.SetBounds(12, row + 30, 400, 22);
-            compileNotice.Checked = settings["compileNotice"] != "0";
-            advanced.Controls.Add(compileNotice);
-            tips.SetToolTip(compileNotice, "The small box in a corner while new shaders compile. Hiding it does not remove the short stutter it explains. The progress screen at startup always shows.");
-
-            play.Text = "Play";
-            play.Font = new Font(Font.FontFamily, 11f, FontStyle.Bold);
-            play.SetBounds(12, y + 4, 140, 38);
-            play.Click += delegate { Play(); };
-            Controls.Add(play);
-            AddButton("Saves", 170, y + 10, delegate { OpenFolder(Game.SaveDir); });
-            AddButton("Logs", 260, y + 10, delegate { OpenFolder(Game.LogDir); });
-            AddButton("Save", 350, y + 10, delegate { Collect(); SaveSettings(); });
-            AddButton("Close", 448, y + 10, delegate { Close(); });
-            var desiredSize = new Size(560, y + 56);
-            var availableHeight = Screen.FromPoint(Cursor.Position).WorkingArea.Height;
-            var nonClientHeight = SizeFromClientSize(desiredSize).Height - desiredSize.Height;
-            AutoScroll = true;
-            var clientHeight = Math.Min(desiredSize.Height, availableHeight - nonClientHeight);
-            var scrollWidth = clientHeight < desiredSize.Height ? SystemInformation.VerticalScrollBarWidth : 0;
-            ClientSize = new Size(desiredSize.Width + scrollWidth, clientHeight);
-            AcceptButton = play;
-            FormClosing += delegate { Collect(); SaveSettings(); };
-            RefreshStatus();
-        }
-
-        GroupBox Group(string title, ref int y, int height)
-        {
-            var box = new GroupBox { Text = title };
-            box.SetBounds(12, y, 536, height);
-            Controls.Add(box);
-            y += height + 8;
-            return box;
-        }
-
-        void AddLabel(Control parent, string text, int top, int left = 12)
-        {
-            var label = new Label { Text = text, AutoSize = true };
-            label.Location = new Point(left, top);
-            parent.Controls.Add(label);
-        }
-
-        void AddButton(string text, int left, int top, EventHandler click)
-        {
-            var button = new Button { Text = text };
-            button.SetBounds(left, top, 86, 27);
-            button.Click += click;
-            Controls.Add(button);
-        }
-
-        void AddChoice(Control parent, string label, ComboBox box, string[][] choices, string key, ref int row, bool editable, string tip)
-        {
-            AddLabel(parent, label, row + 3);
-            box.SetBounds(160, row, 250, 23);
-            box.DropDownStyle = editable ? ComboBoxStyle.DropDown : ComboBoxStyle.DropDownList;
-            foreach (var choice in choices) box.Items.Add(choice[1]);
-            var current = settings[key].Trim();
-            int selected = -1;
-            for (int index = 0; index < choices.Length; ++index)
-                if (string.Equals(choices[index][0], current, StringComparison.OrdinalIgnoreCase)) selected = index;
-            if (selected >= 0) box.SelectedIndex = selected;
-            else if (editable) box.Text = current;
-            else box.SelectedIndex = 0;
-            box.Tag = choices;
-            tips.SetToolTip(box, tip);
-            parent.Controls.Add(box);
-            row += 30;
-        }
-
-        static string ChoiceValue(ComboBox box)
-        {
-            var choices = (string[][])box.Tag;
-            if (box.SelectedIndex >= 0 && box.SelectedIndex < choices.Length && box.Text == choices[box.SelectedIndex][1]) return choices[box.SelectedIndex][0];
-            foreach (var choice in choices) if (choice[1] == box.Text) return choice[0];
-            return box.Text.Trim().Replace(" ", "").ToLowerInvariant();   // typed value, e.g. 3440x1440
-        }
-
-        static decimal Clamp(string text, decimal min, decimal max, decimal fallback)
-        {
-            decimal value;
-            if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return fallback;
-            return Math.Max(min, Math.Min(max, value));
-        }
-
-        void Collect()
-        {
-            settings["dumpDir"] = dumpBox.Text.Trim();
-            settings["resolution"] = ChoiceValue(resolution);
-            settings["window"] = ChoiceValue(window);
-            settings["fpsLimit"] = ChoiceValue(fps);
-            settings["presentMode"] = ChoiceValue(present);
-            settings["upscaleType"] = ChoiceValue(upscaleType);
-            settings["dlssMode"] = ChoiceValue(dlssMode);
-            settings["frameGeneration"] = ChoiceValue(frameGeneration);
-            settings["upscale"] = ChoiceValue(outputFilter);
-            settings["hdr"] = hdr.Checked ? "1" : "0";
-            settings["stretch"] = stretch.Checked ? "1" : "0";
-            settings["mouseSensitivity"] = sensitivity.Value.ToString("0.0", CultureInfo.InvariantCulture);
-            settings["mouseTouchpad"] = touchpad.Checked ? "1" : "0";
-            settings["mouseGyro"] = mouseGyro.Checked ? "1" : "0";
-            settings["mouseGyroScale"] = gyroScale.Value.ToString("0.0", CultureInfo.InvariantCulture);
-            settings["touchKey"] = ChoiceValue(touchKey);
-            settings["stickGyro"] = stickGyro.Checked ? "1" : "0";
-            settings["microphone"] = microphone.SelectedIndex > 0 ? (string)microphone.SelectedItem : "";
-            settings["rumble"] = ((int)rumble.Value).ToString(CultureInfo.InvariantCulture);
-            settings["language"] = ChoiceValue(language);
-            settings["overlay"] = ChoiceValue(overlay);
-            settings["pipelines"] = ChoiceValue(pipelines);
-            settings["gpu"] = gpu.Text.Trim();
-            settings["record"] = record.Checked ? "1" : "0";
-            settings["compileNotice"] = compileNotice.Checked ? "1" : "0";
-        }
-
-        void SaveSettings()
-        {
-            try { settings.Save(); }
-            catch (Exception error) { MessageBox.Show(this, "Cannot save the settings: " + error.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-        }
-
-        void RefreshStatus()
-        {
-            var problem = Game.CheckDump(dumpBox.Text.Trim());
-            if (Game.Converted)
-            {
-                status.Text = "Converted game ready (" + File.GetLastWriteTime(Game.Exe).ToString("g") + ")." +
-                    (problem != null ? "\r\nDump: " + problem : "");
-                status.ForeColor = Color.DarkGreen;
-                convert.Text = "Update";
-            }
-            else
-            {
-                status.Text = problem ?? "Dump found. Press Convert to build the game (10-30 minutes the first time).";
-                status.ForeColor = problem != null ? Color.DarkRed : SystemColors.ControlText;
-                convert.Text = "Convert";
-            }
-            play.Enabled = Game.Converted;
-        }
-
-        void Browse()
-        {
-            using (var dialog = new FolderBrowserDialog())
-            {
-                dialog.Description = "Folder of your decrypted Astro's Playroom dump (PPSA01325, with eboot.bin and sce_sys)";
-                if (Directory.Exists(dumpBox.Text)) dialog.SelectedPath = dumpBox.Text;
-                if (dialog.ShowDialog(this) == DialogResult.OK) dumpBox.Text = dialog.SelectedPath;
-            }
-        }
-
-        void BrowseArchive()
-        {
-            using (var dialog = new OpenFileDialog())
-            {
-                dialog.Title = "Your Astro's Playroom dump packed as a .zar archive (PPSA01325)";
-                dialog.Filter = "ZArchive (*.zar)|*.zar";
-                if (File.Exists(dumpBox.Text)) dialog.FileName = dumpBox.Text;
-                if (dialog.ShowDialog(this) == DialogResult.OK) dumpBox.Text = dialog.FileName;
-            }
-        }
-
-        void Convert()
-        {
-            Collect();
-            var problem = Game.CheckDump(settings["dumpDir"]);
-            if (problem != null) { MessageBox.Show(this, problem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
-            SaveSettings();
-            if (NativePrepare.Available) { ConvertHere(); return; }
-            var installer = Path.Combine(Game.Root, "install.ps1");
-            if (!File.Exists(installer)) { MessageBox.Show(this, "install.ps1 is missing beside PlayroomNative.exe.", Text); return; }
-            // A console window shows the installer's own output; this window waits and refreshes when it ends.
-            var info = new ProcessStartInfo("powershell.exe",
-                "-NoProfile -ExecutionPolicy Bypass -Command \"& '" + installer.Replace("'", "''") + "' -NoShortcut -DumpDir '" +
-                settings["dumpDir"].Replace("'", "''") + "'; Write-Host ''; Read-Host 'Press Enter to close'\"");
-            info.UseShellExecute = true;
-            info.WorkingDirectory = Game.Root;
-            convert.Enabled = play.Enabled = false;
-            var process = Process.Start(info);
-            new Thread(() =>
-            {
-                process.WaitForExit();
-                BeginInvoke((MethodInvoker)delegate { convert.Enabled = true; RefreshStatus(); });
-            }) { IsBackground = true }.Start();
-        }
-
-        // Release package: converts in this process and shows the steps in a small window.
-        void ConvertHere()
-        {
-            var dialog = new Form { Text = "Converting Astro's Playroom", FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false,
-                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(520, 300), Font = Font };
-            var bar = new ProgressBar { Maximum = 1000 };
-            bar.SetBounds(12, 12, 496, 22);
-            var lines = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical };
-            lines.SetBounds(12, 44, 496, 210);
-            var done = new Button { Text = "Close", Enabled = false };
-            done.SetBounds(418, 262, 90, 28);
-            done.Click += delegate { dialog.Close(); };
-            dialog.Controls.AddRange(new Control[] { bar, lines, done });
-            Action<string> add = text => dialog.BeginInvoke((MethodInvoker)delegate { lines.AppendText(text + System.Environment.NewLine); });
-            var dump = settings["dumpDir"];
-            // The worker starts once the window is shown: BeginInvoke needs the window's handle to exist
-            // (starting it before ShowDialog failed on some PCs: "window handle has not been created").
-            dialog.Shown += delegate
-            {
-                new Thread(() =>
-                {
-                    int code = NativePrepare.Run(dump, (fraction, text) => dialog.BeginInvoke((MethodInvoker)delegate
-                    {
-                        bar.Value = (int)Math.Round(Math.Max(0, Math.Min(1, fraction)) * 1000);
-                        lines.AppendText("> " + text + System.Environment.NewLine);
-                    }), add);
-                    add(code == 0 ? "Done: press Play." : "The conversion did not finish (see the lines above).");
-                    dialog.BeginInvoke((MethodInvoker)delegate { done.Enabled = true; });
-                }) { IsBackground = true }.Start();
-            };
-            dialog.ShowDialog(this);
-            RefreshStatus();
-        }
-
-        void Play()
-        {
-            Collect();
-            SaveSettings();
-            var launchSettings = new Settings(settings);
-            play.Enabled = convert.Enabled = false;
-            play.Text = "Starting...";
-            new Thread(() =>
-            {
-                string message;
-                try
-                {
-                    using (var process = Game.Start(launchSettings))
-                    {
-                        if (IsDisposed) return;
-                        BeginInvoke((MethodInvoker)delegate
-                        {
-                            play.Text = "Running...";
-                            WindowState = FormWindowState.Minimized;
-                        });
-                        process.WaitForExit();
-                        message = Game.ExitMessage(process.ExitCode);
-                        if (message != null) message += "\r\nThe log is in the Logs folder.";
-                    }
+                    var value = key == null ? null : key.GetValue("ShowDlssIndicator");
+                    return value is int && (int)value != 0;
                 }
-                catch (Exception error) { message = error.Message; }
-                if (IsDisposed) return;
-                BeginInvoke((MethodInvoker)delegate
-                {
-                    play.Text = "Play";
-                    convert.Enabled = true;
-                    RefreshStatus();
-                    WindowState = FormWindowState.Normal;
-                    if (message != null)
-                        MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                });
-            }) { IsBackground = true }.Start();
+            }
+            catch (Exception) { return false; }
         }
 
-        static void OpenFolder(string path)
+        // Writes 0 with reg.exe started as administrator (Windows shows its consent prompt); true when it is off after.
+        public static bool SwitchOff()
         {
-            Directory.CreateDirectory(path);
-            Process.Start("explorer.exe", "\"" + path + "\"");
+            try
+            {
+                var info = new ProcessStartInfo(System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.System), "reg.exe"),
+                    "add \"HKLM\\" + KeyPath + "\" /v ShowDlssIndicator /t REG_DWORD /d 0 /f /reg:64");
+                info.UseShellExecute = true;
+                info.Verb = "runas";
+                info.WindowStyle = ProcessWindowStyle.Hidden;
+                using (var process = Process.Start(info)) process.WaitForExit();
+            }
+            catch (Exception) { }   // the consent prompt was declined
+            return !On();
         }
     }
 }

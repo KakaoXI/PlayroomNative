@@ -82,7 +82,7 @@
     {
       "id": "upscaleType",
       "label": "Upscale type",
-      "help": "The game's own antialiasing, or NVIDIA DLSS Super Resolution (NVIDIA RTX cards; RecompLauncher downloads NVIDIA's DLSS file in Extras). On other cards the game's own is used; AMD FSR 2 and 3 are coming soon.",
+      "help": "The game's own antialiasing, or NVIDIA DLSS Super Resolution (NVIDIA RTX cards; RecompLauncher downloads NVIDIA's DLSS file in Extras). Every other card runs the game normally with its own antialiasing; AMD FSR 2 and 3 are coming soon.",
       "group": "Graphics",
       "choices": [
         { "label": "Game Original (TAA)", "set": { "upscaleType": "original" } },
@@ -148,14 +148,22 @@
     },
     {
       "id": "stickgyro",
-      "label": "Motion with any controller",
-      "help": "Controllers without motion sensors (Xbox and others): hold Back (View) and move the right stick to tilt. DualSense, DualShock 4 and Switch Pro use their own sensor.",
+      "label": "Motion and touchpad with any controller",
+      "help": "Controllers without motion sensors or a touchpad (Xbox and others): hold Back (View) and move the right stick to tilt; hold Back and flick the left stick to swipe the touchpad. Back alone is the touchpad button. DualSense, DualShock 4 and Switch Pro use their own sensor and touchpad.",
       "group": "Controls",
       "choices": [
         { "label": "On", "set": { "stickGyro": "1" } },
         { "label": "Off", "set": { "stickGyro": "0" } }
       ],
       "defaults": { "stickGyro": "1" }
+    },
+    {
+      "id": "tiltdegrees",
+      "label": "Tilt angle",
+      "help": "How far Back + right stick (or the mouse) tilts a controller without a motion sensor at full deflection, in degrees. Lower is finer.",
+      "group": "Controls",
+      "slider": { "key": "tiltDegrees", "min": 10, "max": 90, "step": 5, "format": "%.0f" },
+      "defaults": { "tiltDegrees": "45" }
     },
     {
       "id": "mousegyro",
@@ -198,6 +206,33 @@
       "group": "Controls",
       "slider": { "key": "rumble", "min": 0, "max": 100, "step": 10, "format": "%.0f" },
       "defaults": { "rumble": "100" }
+    },
+    {
+      "id": "padhaptics",
+      "label": "Xbox pad haptics",
+      "help": "Xbox and other pads only: how strongly the DualSense's fine haptics, which the game plays almost all the time, reach the motors, in percent (20 by default). The game's own rumble is not affected.",
+      "group": "Controls",
+      "slider": { "key": "padHaptics", "min": 0, "max": 100, "step": 5, "format": "%.0f" },
+      "defaults": { "padHaptics": "20" }
+    },
+    {
+      "id": "triggerstrength",
+      "label": "Adaptive trigger strength",
+      "help": "DualSense trigger resistance and trigger vibration in percent, like the PS5's Trigger Effect Intensity: 66 (Medium) is the PS5's default, 100 is Strong, 33 Weak, 0 turns the effects off. Also scales Xbox trigger rumble.",
+      "group": "Controls",
+      "slider": { "key": "triggerStrength", "min": 0, "max": 100, "step": 1, "format": "%.0f" },
+      "defaults": { "triggerStrength": "66" }
+    },
+    {
+      "id": "padautoassign",
+      "label": "Player 1 controller",
+      "help": "With several controllers, the one last connected or used plays. Fixed keeps the order they connected in.",
+      "group": "Controls",
+      "choices": [
+        { "label": "Last used", "set": { "padAutoAssign": "1" } },
+        { "label": "Fixed", "set": { "padAutoAssign": "0" } }
+      ],
+      "defaults": { "padAutoAssign": "1" }
     },
     {
       "id": "language",
@@ -256,6 +291,17 @@
         { "label": "Hide", "set": { "compileNotice": "0" } }
       ],
       "defaults": { "compileNotice": "1" }
+    },
+    {
+      "id": "nativert",
+      "label": "Hardware ray tracing",
+      "help": "Off computes the game's ray tracing in shaders on any card. Try it off if reflections look wrong or the game is unstable.",
+      "group": "Advanced",
+      "choices": [
+        { "label": "On (when the card has it)", "set": { "nativeRt": "1" } },
+        { "label": "Off", "set": { "nativeRt": "0" } }
+      ],
+      "defaults": { "nativeRt": "1" }
     }
   ],
   "groups": [{ "id": "Advanced", "advanced": true }],

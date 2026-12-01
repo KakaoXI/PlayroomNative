@@ -107,20 +107,27 @@ refuses a zip that contains game files or folder names of the machine that built
 
 ## The launcher
 
-`PlayroomNative.exe` keeps its settings in `PlayroomNative.settings.json` beside it, a JSON file you can also edit:
+`PlayroomNative.exe` (v0.3.0) is a full-window launcher with a sidebar, in **English, Italian, Russian, French and
+Spanish** (follows Windows, or pick one at the bottom of the sidebar). It opens in a window or **full screen** (F11,
+remembered; RecompLauncher's Big Picture mode opens it full screen). The background is your own game's art, read at run
+time from your converted game or dump (`sce_sys\pic1.png`): no game art is part of the program or the package. The
+settings live in `PlayroomNative.settings.json` beside it, a JSON file you can also edit:
 
-| Group | Settings |
+| Section | Settings |
 |---|---|
-| Game | dump folder, Convert / Update |
-| Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscale type (game TAA or DLSS on NVIDIA RTX), DLSS mode, output filter (FSR 1, CMAA2, sharpening), HDR, stretch |
-| Controls | mouse camera speed, touchpad swipe with the mouse (free cursor, or a held key), vibration strength, motion with the mouse (with its strength) or any controller, microphone |
-| Advanced | game language, performance overlay, shader-compiling mode, GPU, frame-time recording, "Compiling shaders" notice on/off |
+| Play | **Play**, dump folder or `.zar`, Convert / Update, Saves, Logs, your graphics card and what it can do (DLSS, GTX mode), Xbox controller tips |
+| Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscale type (game TAA or DLSS on NVIDIA RTX), DLSS mode, output filter (FSR 1, CMAA2, sharpening), HDR, stretch, NVIDIA DLSS indicator switch |
+| Controls | Xbox / other pads (Back + sticks for tilt and touchpad), player 1 = last used controller, adaptive trigger strength, vibration and Xbox pad haptics (sliders), tilt angle, microphone, mouse camera speed, touchpad swipe with the mouse (free cursor, or a held key), mouse tilt and its strength |
+| Advanced | game language, performance overlay, shader-compiling mode, GPU, hardware ray tracing (kept off on GTX cards), "Compiling shaders" notice, frame-time recording |
+| About | version, credits, links |
 
-Buttons: **Play**, **Saves**, **Logs**. Command line and every option: [BUILD.md](BUILD.md#launcher-playroomnativeexe).
+Command line and every option: [BUILD.md](BUILD.md#launcher-playroomnativeexe) (`--page <section>` opens a section).
 
 **Upscale type** defaults to **Game Original (TAA)**. Choose **DLSS** to select Quality, Balanced, Performance, or Ultra Performance. **Resolution** still controls the output size and **Output filter** retains the existing presentation filters.
 
-DLSS requires an NVIDIA RTX GPU and NVIDIA's `nvngx_dlss.dll`, which is not open source and is not in the package. **RecompLauncher downloads it for you** from NVIDIA's GitHub (Extras step of the setup, signature checked). Without RecompLauncher, put the DLL from NVIDIA's [DLSS](https://github.com/NVIDIA/DLSS) or [Streamline](https://github.com/NVIDIA-RTX/Streamline/releases) release in `runtime\dlss` beside the launcher, or set `KYTY_DLSS_FOLDER` to its folder. On other graphics cards (AMD, Intel, older NVIDIA) the choice is greyed out, the launcher says so in bold, and the game's own antialiasing is used. **AMD FSR 2 and 3**, for every graphics card, are coming soon. The first Play in each DLSS mode prepares and caches a matching executable. All modes use the same save folder.
+DLSS requires an NVIDIA RTX GPU and NVIDIA's `nvngx_dlss.dll`, which is not open source and is not in the package. **RecompLauncher downloads it for you** from NVIDIA's GitHub (Extras step of the setup, signature checked). Without RecompLauncher, put the DLL from NVIDIA's [DLSS](https://github.com/NVIDIA/DLSS) or [Streamline](https://github.com/NVIDIA-RTX/Streamline/releases) release in `runtime\dlss` beside the launcher, or set `KYTY_DLSS_FOLDER` to its folder. **The game itself runs on any graphics card** that the Kyty core supports (AMD, Intel, older NVIDIA included): only DLSS needs an RTX card. On other cards the DLSS choice is greyed out, the launcher says so in bold, and the game's own antialiasing is used. **AMD FSR 2 and 3**, for every graphics card, are coming soon. The first Play in each DLSS mode prepares and caches a matching executable. All modes use the same save folder.
+
+A **"DLSS" text in a corner of the game** is NVIDIA's own DLSS indicator, not part of PlayroomNative: it shows in every game when the indicator is turned on in Windows (NVIDIA app, NVIDIA Profile Inspector or DLSS Swapper set the registry value `ShowDlssIndicator` under `HKEY_LOCAL_MACHINE\SOFTWARE\NVIDIA Corporation\Global\NGXCore`). Turn it off where it was turned on, or set that value to `0`.
 
 DLSS support is the work of [miomjon](https://github.com/miomjon/PlayroomNative-DLSS) (patches `0005`–`0007`). In AnyKyty, NVIDIA's DLSS runs on CUDA, which could not start once AnyKyty had reserved the PS5 address space; patch `0008` starts CUDA first, above the range the game maps at fixed addresses.
 
@@ -136,8 +143,19 @@ DLSS support is the work of [miomjon](https://github.com/miomjon/PlayroomNative-
   **and push the right stick** the way you would tilt. The pad stays tilted as long as you hold the stick, and you can
   press L2 / R2 at the same time (zip lines, balancing). Mouse: turn on "Mouse also tilts the controller", capture the
   mouse (middle button or F7) and move it; it stays tilted until you move it back. "Strength" sets how far it tilts.
-- **Vibration on Xbox and other pads**: the DualSense's fine haptics reach their motors at 30%
-  (`ANYPS5_HAPTICS_RUMBLE`), the game's own rumble at full strength.
+- **Touchpad on Xbox and other pads**: **Back** alone is the touchpad button. To swipe (the game shows a finger
+  sliding on the touchpad), **hold Back and flick the left stick** in that direction: the finger starts in the middle
+  of the touchpad and follows the stick; Astro does not walk meanwhile.
+- **Vibration**: the launcher's "Vibration" slider scales every controller. On Xbox and other pads the DualSense's fine
+  haptics reach the motors at the "Xbox pad haptics" percent (default 20, `ANYPS5_HAPTICS_RUMBLE`); the game's own
+  rumble keeps the "Vibration" strength.
+- **Adaptive triggers** (DualSense): "Trigger effects" in the launcher sets their strength like the PS5's own "Trigger
+  Effect Intensity": Off, Weak (33%), **Medium (66%, the PS5's default)**, Strong (100%), set with a slider from 0 to 100. Before
+  v0.3.0 every effect ran at full strength, harder than on a console. Off also works: the game still sees the trigger
+  pulled through (gacha machine, minigun). A feedback or vibration trigger counts as pushing only once it moves (as
+  KytyPS5 found, KytyPS5/KytyPS5#1132): before, gacha capsules did not break on R2.
+- **Tilt angle**: how far Back + right stick or the mouse tilts at full deflection (10-90 degrees, default 45); lower is
+  finer for balancing sections.
 - **Microphone** (blowing in a few places): the Windows default, or the one chosen in the launcher (a headset, a webcam,
   a DualSense on USB). One that is not plugged in when the game starts falls back to the Windows default.
 - **Keyboard and mouse** (PC style):
@@ -189,7 +207,9 @@ The AnyKyty source is used with the project patches in `Source/anykyty-patches/`
 | `0007-windows-resource-compiler.patch` | MinGW resource compilation works in Windows paths with spaces (by miomjon). |
 | `0008-cuda-before-guest-arena.patch` | With DLSS or Frame Generation chosen, CUDA (which NVIDIA's DLSS runs on) starts before AnyKyty reserves the guest address space, while the range below 512 GB, where the game maps memory at fixed addresses, is held. Without it `cuInit` fails with out of memory and DLSS never starts. |
 | `0009-held-tilt-trigger-rumble.patch` | Tilt that holds: on pads without a motion sensor, Back + right stick sets the angle (up to `ANYPS5_TILT_MAX_DEGREES`, default 45) and the accelerometer leans with it, so the game sees the controller tilted (zip lines); the mouse holds its tilt the same way. Off a DualSense, audio haptics reach the motors at `ANYPS5_HAPTICS_RUMBLE` percent (default 30), and only vibration effects rumble Xbox triggers, not resistance. |
-| `0010-dualsense-speaker-hotplug.patch` | DualSense speaker audio over USB and Bluetooth, Windows controller reconnection, and automatic player-1 assignment. |
+| `0010-dualsense-speaker-hotplug.patch` | DualSense speaker audio over USB and Bluetooth, Windows controller reconnection, and automatic player-1 assignment (by miomjon, pull request #4). |
+| `0011-trigger-strength.patch` | `ANYPS5_TRIGGER_STRENGTH` (0-100 percent) scales the adaptive trigger effects the game sets, like the PS5's Trigger Effect Intensity; 0 sends them as off and the trigger state then comes from the trigger travel. `ANYPS5_TRIGGER_LOG=1` logs each effect and trigger state. |
+| `0012-stick-touchpad-swipe.patch` | `ANYPS5_STICK_TOUCH=1`: on a controller without a touchpad, Back held with the left stick moves a finger from the middle of the touchpad towards its edge (a swipe); the left stick does not move Astro meanwhile. |
 
 The build also maps source paths to relative ones (`-ffile-prefix-map`) so the binaries carry no build-machine folder
 names.
@@ -214,6 +234,10 @@ few sessions, **not a verification of the whole game** and not a benchmark.
 
 ## Known issues
 
+- **Memory use looks high** (17-21 GB in Task Manager): most of it is the PS5's 16 GB of shared memory, which AnyKyty
+  maps as one block, and game files mapped from disk; Windows can page that out when another program needs memory. The
+  game's own private memory is about 7 GB. Lowering the total needs changes in AnyKyty's memory layout and is on the
+  roadmap.
 - **Freeze when a world loads.** On the first visit, the Kyty core compiles the new world's graphics pipelines while
   the game waits.
   - Quit the game from its menu: the pipelines are then kept in `Output\anykyty\_PipelineCache` and prepared before
@@ -229,6 +253,9 @@ few sessions, **not a verification of the whole game** and not a benchmark.
   drops; the launcher's 30 FPS limit gives the steadiest play.
 - **Physics NaN asserts** in Cooling Springs. The root cause is unknown; the `silence_asserts` patch lets the game
   continue as its own code does.
+- **Xbox PC app, "We couldn't browse for those files"** (Xbox Ally): reported when adding the launcher or the game to
+  the Xbox app's library. Not yet reproduced. Things to try: right-click the zip before extracting, Properties,
+  **Unblock**; keep the folder outside `Downloads` and outside protected folders (for example `C:\Games\PlayroomNative`).
 - Only game version `01.905.000` is supported by the patches.
 
 ## Roadmap
@@ -242,7 +269,7 @@ The goal is a complete, polished unofficial PC port, not only a technical demons
 
 [AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot) (Astro Bot, built on the same AnyPS5 + Kyty
 approach) shows what such a port can offer. It is used as an architectural reference only: it has no license, so none
-of its code is copied here.
+of its code is copied here (patch `0010` uses DualSense output report values that its patches also document).
 
 ## Repository layout
 

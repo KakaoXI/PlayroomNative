@@ -40,6 +40,22 @@ namespace PlayroomNative
             return names;
         }
 
+        // NVIDIA GTX cards (10 and 16 series) offer Vulkan ray queries without RT cores: the driver runs them in software,
+        // far too slowly for the game. On such a card (the chosen one, or the only kind present) ray tracing is computed
+        // in the game's shaders instead (KYTY_NATIVE_RT=0).
+        public static bool SoftwareRayTracing(string chosen)
+        {
+            bool gtx = false;
+            foreach (var name in Names())
+            {
+                if (!string.IsNullOrWhiteSpace(chosen) && name.IndexOf(chosen.Trim(), StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (name.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    name.IndexOf("Arc", StringComparison.Ordinal) >= 0) return false;
+                if (name.IndexOf("GTX", StringComparison.OrdinalIgnoreCase) >= 0) gtx = true;
+            }
+            return gtx;
+        }
+
         // DLSS needs an NVIDIA RTX card; with a GPU chosen in the settings ("gpu", part of its name), that card.
         public static bool DlssCapable(string chosen)
         {

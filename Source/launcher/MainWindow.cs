@@ -1,0 +1,929 @@
+// PlayroomNative launcher window: a sidebar with Play, Graphics, Controls, Advanced and About, the game's own art as the
+// background, full screen (F11) and five languages (Strings.cs). License: GPL-2.0-only (see LICENSE).
+//
+// The background is read at run time from the player's own converted game (Output\anykyty\app0\sce_sys\pic1.png or
+// pic0.png) or dump (sce_sys\pic*.png); no game art is part of this program or its package. Without it, a plain
+// gradient is drawn.
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Drawing;
+using System.Drawing.Drawing2D;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Threading;
+using System.Windows.Forms;
+
+namespace PlayroomNative
+{
+    // A double-buffered panel whose background may be transparent or translucent over the window's art.
+    sealed class Pane : Panel
+    {
+        public Pane()
+        {
+            SetStyle(ControlStyles.OptimizedDoubleBuffer | ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint |
+                     ControlStyles.ResizeRedraw | ControlStyles.SupportsTransparentBackColor, true);
+        }
+    }
+
+    sealed class MainWindow : Form
+    {
+        static readonly Color Accent = Color.FromArgb(0, 112, 243);
+        static readonly Color AccentDark = Color.FromArgb(0, 84, 190);
+        static readonly Color CardBack = Color.FromArgb(14, 22, 44);
+        static readonly Color FieldBack = Color.FromArgb(28, 40, 72);
+        static readonly Color Muted = Color.FromArgb(168, 184, 214);
+        static readonly Color Good = Color.FromArgb(110, 220, 150);
+        static readonly Color Bad = Color.FromArgb(255, 130, 120);
+        const int SidebarWidth = 236;
+
+        readonly Settings settings;
+        Bitmap art, background;
+        Rectangle windowedBounds;
+        bool fullscreen, running;
+        string currentPage = "home";
+        readonly Dictionary<string, Control> pages = new Dictionary<string, Control>();
+        readonly Dictionary<string, Button> navButtons = new Dictionary<string, Button>();
+        ToolTip tips;
+        Pane sidebar, card, home, dumpBoxPanel, padsPanel;
+
+        // Settings controls, rebuilt with the window when the language changes.
+        TextBox dumpBox, gpu;
+        Label status, homeTitle, homeSubtitle, gpuInfo, padsTitle, padsText;
+        Button play, convert, savesButton, logsButton, folderButton, zarButton, fullscreenButton;
+        ComboBox resolution, window, fps, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
+            touchKey, uiLanguage;
+        CheckBox hdr, stretch, touchpad, record, compileNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt;
+        NumericUpDown sensitivity, gyroScale, tiltDegrees;
+        TrackBar triggerSlider, rumbleSlider, padHapticsSlider;
+
+        static readonly string[][] Resolutions = {
+            new[] { "auto", "res.auto" }, new[] { "1920x1080", "1920 x 1080" }, new[] { "2560x1440", "2560 x 1440" },
+            new[] { "3840x2160", "3840 x 2160 (4K)" } };
+        static readonly string[][] Windows = { new[] { "windowed", "win.windowed" }, new[] { "fullscreen", "win.fullscreen" }, new[] { "borderless", "win.borderless" } };
+        static readonly string[][] FpsLimits = { new[] { "0", "fps.none" }, new[] { "60", "60 FPS" }, new[] { "30", "fps.30" } };
+        static readonly string[][] PresentModes = { new[] { "Mailbox", "vsync.off" }, new[] { "Fifo", "vsync.on" }, new[] { "Immediate", "vsync.tear" } };
+        static readonly string[][] UpscaleTypes = { new[] { "original", "up.original" }, new[] { "dlss", "NVIDIA DLSS" } };
+        static readonly string[][] DlssModes = {
+            new[] { "quality", "Quality" }, new[] { "balanced", "Balanced" }, new[] { "performance", "Performance" },
+            new[] { "ultra-performance", "Ultra Performance" } };
+        static readonly string[][] OutputFilters = { new[] { "off", "filter.off" }, new[] { "fsr", "filter.fsr" }, new[] { "cmaa2", "filter.cmaa2" }, new[] { "rcas", "filter.rcas" } };
+        static readonly string[][] PipelineModes = { new[] { "default", "a.shaders.default" }, new[] { "2", "a.shaders.fewer" }, new[] { "0", "a.shaders.wait" } };
+        static readonly string[][] Languages = {
+            new[] { "auto", "a.followWindows" }, new[] { "1", "English (US)" }, new[] { "18", "English (UK)" }, new[] { "5", "Italiano" },
+            new[] { "2", "Français" }, new[] { "4", "Deutsch" }, new[] { "3", "Español" }, new[] { "20", "Español (Latinoamérica)" },
+            new[] { "7", "Português (Portugal)" }, new[] { "17", "Português (Brasil)" }, new[] { "6", "Nederlands" }, new[] { "8", "Русский" },
+            new[] { "16", "Polski" }, new[] { "0", "日本語" }, new[] { "9", "한국어" }, new[] { "11", "中文 (简体)" },
+            new[] { "10", "中文 (繁體)" } };
+        static readonly string[][] TouchKeys = { new[] { "Left Alt", "Left Alt" }, new[] { "Left Ctrl", "Left Ctrl" }, new[] { "CapsLock", "Caps Lock" },
+            new[] { "Mouse X1", "key.x1" }, new[] { "Mouse X2", "key.x2" }, new[] { "off", "key.off" } };
+        static readonly string[][] Overlays = { new[] { "0", "a.overlay.off" }, new[] { "1", "a.overlay.fps" }, new[] { "2", "a.overlay.full" } };
+
+        public MainWindow(Settings settings, string startPage)
+        {
+            this.settings = settings;
+            L.Use(settings["uiLanguage"]);
+            Text = "PlayroomNative - Astro's Playroom";
+            Font = new Font("Segoe UI", 9.5f);
+            AutoScaleMode = AutoScaleMode.Dpi;
+            BackColor = CardBack;
+            ForeColor = Color.White;
+            DoubleBuffered = true;
+            KeyPreview = true;
+            StartPosition = FormStartPosition.CenterScreen;
+            MinimumSize = new Size(980, 660);
+            var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+            Size = new Size(Math.Min(1200, area.Width), Math.Min(800, area.Height));
+            try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch (Exception) { }
+            art = LoadArt();
+            RenderBackground();   // setting Size above drew it before the art was loaded
+            BuildUi();
+            ShowPage(pages.ContainsKey(startPage ?? "") ? startPage : "home");
+            KeyDown += (sender, e) =>
+            {
+                if (e.KeyCode == Keys.F11) { SetFullscreen(!fullscreen); e.Handled = true; }
+                else if (e.KeyCode == Keys.Escape && fullscreen) { SetFullscreen(false); e.Handled = true; }
+            };
+            Shown += delegate
+            {
+                if (settings["launcherFullscreen"] == "1" || System.Environment.GetEnvironmentVariable("RECOMPLAUNCHER_MODE") == "bigpicture") SetFullscreen(true);
+            };
+            FormClosing += delegate { Collect(); SaveSettings(false); };
+        }
+
+        // ---- Background -------------------------------------------------------------------------------------------
+
+        Bitmap LoadArt()
+        {
+            var places = new List<string>();
+            foreach (var name in new[] { "pic1.png", "pic0.png" }) places.Add(Path.Combine(Game.GameDir, "app0", "sce_sys", name));
+            var dump = settings["dumpDir"].Trim().Trim('"');
+            if (dump.Length > 0 && Directory.Exists(dump))
+                foreach (var name in new[] { "pic1.png", "pic0.png" }) places.Add(Path.Combine(dump, "sce_sys", name));
+            foreach (var place in places)
+            {
+                try
+                {
+                    if (!File.Exists(place)) continue;
+                    using (var stream = new MemoryStream(File.ReadAllBytes(place)))
+                    using (var image = Image.FromStream(stream))
+                    {
+                        // Kept at 1920 x 1080 at most: enough for the window and a fraction of the 4K file's memory.
+                        double scale = Math.Min(1.0, Math.Min(1920.0 / image.Width, 1080.0 / image.Height));
+                        var copy = new Bitmap(Math.Max(1, (int)(image.Width * scale)), Math.Max(1, (int)(image.Height * scale)));
+                        using (var g = Graphics.FromImage(copy))
+                        {
+                            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                            g.DrawImage(image, 0, 0, copy.Width, copy.Height);
+                        }
+                        return copy;
+                    }
+                }
+                catch (Exception) { }
+            }
+            return null;
+        }
+
+        void RenderBackground()
+        {
+            var size = ClientSize;
+            if (size.Width < 1 || size.Height < 1) return;
+            var next = new Bitmap(size.Width, size.Height);
+            using (var g = Graphics.FromImage(next))
+            {
+                g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+                var whole = new Rectangle(Point.Empty, size);
+                if (art != null)
+                {
+                    // Cover: fill the window, cropping the art's sides or top and bottom, keeping the right side in view.
+                    double scale = Math.Max((double)size.Width / art.Width, (double)size.Height / art.Height);
+                    int width = (int)Math.Ceiling(art.Width * scale), height = (int)Math.Ceiling(art.Height * scale);
+                    g.DrawImage(art, size.Width - width, (size.Height - height) / 2, width, height);
+                }
+                else
+                {
+                    using (var brush = new LinearGradientBrush(whole, Color.FromArgb(4, 30, 120), Color.FromArgb(0, 120, 230), 20f))
+                        g.FillRectangle(brush, whole);
+                    using (var glow = new GraphicsPath())
+                    {
+                        glow.AddEllipse(size.Width * 0.45f, -size.Height * 0.3f, size.Width * 0.8f, size.Height * 1.2f);
+                        using (var brush = new PathGradientBrush(glow) { CenterColor = Color.FromArgb(120, 120, 200, 255), SurroundColors = new[] { Color.FromArgb(0, 0, 120, 230) } })
+                            g.FillPath(brush, glow);
+                    }
+                }
+                // Darker on the left, where the text is.
+                using (var shade = new LinearGradientBrush(whole, Color.FromArgb(205, 3, 8, 26), Color.FromArgb(25, 3, 8, 26), 0f))
+                {
+                    shade.InterpolationColors = new ColorBlend
+                    {
+                        Colors = new[] { Color.FromArgb(215, 3, 8, 26), Color.FromArgb(150, 3, 8, 26), Color.FromArgb(10, 3, 8, 26) },
+                        Positions = new[] { 0f, 0.45f, 1f }
+                    };
+                    g.FillRectangle(shade, whole);
+                }
+            }
+            var old = background;
+            background = next;
+            if (old != null) old.Dispose();
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+            if (background == null || background.Size != ClientSize) RenderBackground();
+            if (background != null) e.Graphics.DrawImageUnscaled(background, 0, 0);
+            else e.Graphics.Clear(CardBack);
+        }
+
+        protected override void OnResize(EventArgs e)
+        {
+            base.OnResize(e);
+            if (WindowState == FormWindowState.Minimized) return;
+            RenderBackground();
+            LayoutPages();
+            Invalidate(true);
+        }
+
+        void SetFullscreen(bool on)
+        {
+            if (on == fullscreen) return;
+            fullscreen = on;
+            if (on)
+            {
+                windowedBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+                FormBorderStyle = FormBorderStyle.None;
+                WindowState = FormWindowState.Normal;
+                Bounds = Screen.FromControl(this).Bounds;
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                Bounds = windowedBounds.Width > 0 ? windowedBounds : new Rectangle(Location, new Size(1200, 800));
+            }
+            settings["launcherFullscreen"] = on ? "1" : "0";
+            if (fullscreenButton != null) fullscreenButton.Text = (on ? "⤡  " + L.S("ui.windowed") : "⤢  " + L.S("ui.fullscreen")) + "   (F11)";
+        }
+
+        // ---- Building the window ------------------------------------------------------------------------------------
+
+        void BuildUi()
+        {
+            SuspendLayout();
+            foreach (Control control in Controls.Cast<Control>().ToList()) control.Dispose();
+            Controls.Clear();
+            pages.Clear();
+            navButtons.Clear();
+            if (tips != null) tips.Dispose();
+            tips = new ToolTip { AutoPopDelay = 20000 };
+
+            BuildSidebar();
+            card = new Pane { BackColor = CardBack };
+            card.Paint += (sender, e) =>
+            {
+                using (var pen = new Pen(Color.FromArgb(60, 120, 170, 255))) e.Graphics.DrawRectangle(pen, 0, 0, card.Width - 1, card.Height - 1);
+            };
+            Controls.Add(card);
+            BuildHome();
+            pages["graphics"] = BuildGraphics();
+            pages["controls"] = BuildControls();
+            pages["advanced"] = BuildAdvanced();
+            pages["about"] = BuildAbout();
+            foreach (var page in pages.Values.Where(p => p != home)) card.Controls.Add(page);
+            LayoutPages();
+            ResumeLayout(true);
+            RefreshStatus();
+        }
+
+        void BuildSidebar()
+        {
+            sidebar = new Pane { BackColor = Color.FromArgb(175, 5, 10, 30) };
+            Controls.Add(sidebar);
+            var name = new Label { Text = "PlayroomNative", AutoSize = true, BackColor = Color.Transparent, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 17f) };
+            name.Location = new Point(20, 22);
+            sidebar.Controls.Add(name);
+            var tag = new Label { Text = L.S("app.subtitle"), BackColor = Color.Transparent, ForeColor = Muted, Font = new Font("Segoe UI", 8.5f), AutoSize = false };
+            tag.SetBounds(22, 60, SidebarWidth - 34, 36);
+            sidebar.Controls.Add(tag);
+            int y = 112;
+            foreach (var entry in new[] { new[] { "home", "▶", "nav.home" }, new[] { "graphics", "▣", "nav.graphics" }, new[] { "controls", "◉", "nav.controls" },
+                                          new[] { "advanced", "⚙", "nav.advanced" }, new[] { "about", "ⓘ", "nav.about" } })
+            {
+                var id = entry[0];
+                var button = new Button
+                {
+                    Text = entry[1] + "   " + L.S(entry[2]), TextAlign = ContentAlignment.MiddleLeft, FlatStyle = FlatStyle.Flat,
+                    ForeColor = Color.White, BackColor = Color.Transparent, Font = new Font("Segoe UI Semibold", 11f), Cursor = Cursors.Hand,
+                    Padding = new Padding(14, 0, 0, 0)
+                };
+                button.FlatAppearance.BorderSize = 0;
+                button.FlatAppearance.MouseOverBackColor = Color.FromArgb(70, 0, 112, 243);
+                button.FlatAppearance.MouseDownBackColor = Color.FromArgb(120, 0, 112, 243);
+                button.SetBounds(10, y, SidebarWidth - 20, 46);
+                button.Click += delegate { ShowPage(id); };
+                sidebar.Controls.Add(button);
+                navButtons[id] = button;
+                y += 52;
+            }
+            var languageLabel = new Label { Text = L.S("ui.language"), AutoSize = true, BackColor = Color.Transparent, ForeColor = Muted };
+            languageLabel.Name = "languageLabel";
+            sidebar.Controls.Add(languageLabel);
+            uiLanguage = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList, FlatStyle = FlatStyle.Flat, BackColor = FieldBack, ForeColor = Color.White };
+            uiLanguage.Items.AddRange(L.Names);
+            uiLanguage.SelectedIndex = Math.Max(0, Array.IndexOf(L.Codes, L.Code));
+            // Later, not inside the combo's own event: rebuilding the window disposes the combo.
+            uiLanguage.SelectedIndexChanged += delegate
+            {
+                var code = L.Codes[uiLanguage.SelectedIndex];
+                BeginInvoke((MethodInvoker)delegate { ChangeLanguage(code); });
+            };
+            sidebar.Controls.Add(uiLanguage);
+            fullscreenButton = FlatButton("", FieldBack);
+            fullscreenButton.Text = (fullscreen ? "⤡  " + L.S("ui.windowed") : "⤢  " + L.S("ui.fullscreen")) + "   (F11)";
+            fullscreenButton.Click += delegate { SetFullscreen(!fullscreen); };
+            sidebar.Controls.Add(fullscreenButton);
+        }
+
+        void BuildHome()
+        {
+            home = new Pane { BackColor = Color.Transparent };
+            Controls.Add(home);
+            pages["home"] = home;
+            homeTitle = new Label { Text = "ASTRO'S PLAYROOM", AutoSize = true, BackColor = Color.Transparent, ForeColor = Color.White, Font = new Font("Segoe UI Black", 34f) };
+            home.Controls.Add(homeTitle);
+            homeSubtitle = new Label { Text = L.S("app.subtitle"), AutoSize = true, BackColor = Color.Transparent, ForeColor = Color.FromArgb(205, 220, 245), Font = new Font("Segoe UI", 12f) };
+            home.Controls.Add(homeSubtitle);
+            play = FlatButton(L.S("home.play"), Accent);
+            play.Font = new Font("Segoe UI Black", 20f);
+            play.FlatAppearance.MouseOverBackColor = Color.FromArgb(30, 140, 255);
+            play.FlatAppearance.MouseDownBackColor = AccentDark;
+            play.Click += delegate { Play(); };
+            home.Controls.Add(play);
+            AcceptButton = play;
+            status = new Label { BackColor = Color.Transparent, ForeColor = Good, Font = new Font("Segoe UI Semibold", 10f), AutoSize = false };
+            home.Controls.Add(status);
+
+            dumpBoxPanel = new Pane { BackColor = Color.FromArgb(160, 5, 12, 34) };
+            home.Controls.Add(dumpBoxPanel);
+            var dumpLabel = new Label { Text = L.S("home.dump"), AutoSize = true, BackColor = Color.Transparent, ForeColor = Muted, Location = new Point(14, 10) };
+            dumpBoxPanel.Controls.Add(dumpLabel);
+            dumpBox = Field(new TextBox { Text = settings["dumpDir"] });
+            dumpBox.TextChanged += delegate { RefreshStatus(); };
+            tips.SetToolTip(dumpBox, L.S("home.dumpTip"));
+            dumpBoxPanel.Controls.Add(dumpBox);
+            folderButton = FlatButton(L.S("home.folder"), FieldBack);
+            folderButton.Click += delegate { Browse(); };
+            dumpBoxPanel.Controls.Add(folderButton);
+            zarButton = FlatButton(".zar...", FieldBack);
+            zarButton.Click += delegate { BrowseArchive(); };
+            dumpBoxPanel.Controls.Add(zarButton);
+            convert = FlatButton(L.S("home.convert"), AccentDark);
+            convert.Click += delegate { Convert(); };
+            dumpBoxPanel.Controls.Add(convert);
+
+            savesButton = FlatButton(L.S("home.saves"), FieldBack);
+            savesButton.Click += delegate { OpenFolder(Game.SaveDir); };
+            home.Controls.Add(savesButton);
+            logsButton = FlatButton(L.S("home.logs"), FieldBack);
+            logsButton.Click += delegate { OpenFolder(Game.LogDir); };
+            home.Controls.Add(logsButton);
+
+            gpuInfo = new Label { BackColor = Color.Transparent, ForeColor = Color.FromArgb(215, 228, 250), AutoSize = false };
+            var cards = GraphicsCards.Names().Where(n => settings["gpu"].Trim().Length == 0 || n.IndexOf(settings["gpu"].Trim(), StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            var lines = new List<string> { L.F("home.card", cards.Count > 0 ? string.Join(" / ", cards) : "?") };
+            if (GraphicsCards.DlssCapable(settings["gpu"])) lines.Add(L.S("home.dlssOk"));
+            else lines.Add(L.S("home.noDlss"));
+            if (GraphicsCards.SoftwareRayTracing(settings["gpu"])) lines.Add(L.S("home.gtx"));
+            gpuInfo.Text = string.Join("\r\n", lines);
+            home.Controls.Add(gpuInfo);
+
+            padsPanel = new Pane { BackColor = Color.FromArgb(160, 5, 12, 34) };
+            home.Controls.Add(padsPanel);
+            padsTitle = new Label { Text = "🎮  " + L.S("home.padsTitle"), AutoSize = true, BackColor = Color.Transparent, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 10.5f), Location = new Point(14, 10) };
+            padsPanel.Controls.Add(padsTitle);
+            padsText = new Label { Text = L.S("home.pads"), BackColor = Color.Transparent, ForeColor = Color.FromArgb(205, 220, 245), AutoSize = false, Location = new Point(14, 36) };
+            padsPanel.Controls.Add(padsText);
+        }
+
+        Control BuildGraphics()
+        {
+            var page = NewPage(L.S("nav.graphics"));
+            int y = 70;
+            resolution = Choice(Resolutions, "resolution", true);
+            Row(page, ref y, "g.resolution", resolution, 300, "g.resolution.d");
+            window = Choice(Windows, "window", false);
+            Row(page, ref y, "g.window", window, 300, "g.window.d");
+            fps = Choice(FpsLimits, "fpsLimit", false);
+            Row(page, ref y, "g.fps", fps, 300, "g.fps.d");
+            present = Choice(PresentModes, "presentMode", false);
+            Row(page, ref y, "g.vsync", present, 300, null);
+            upscaleType = Choice(UpscaleTypes, "upscaleType", false);
+            Row(page, ref y, "g.upscale", upscaleType, 300, null);
+            dlssMode = Choice(DlssModes, "dlssMode", false);
+            Row(page, ref y, "g.dlssMode", dlssMode, 300, "g.dlssMode.d");
+            var dlssCapable = GraphicsCards.DlssCapable(settings["gpu"]);
+            if (!dlssCapable)
+            {
+                upscaleType.SelectedIndex = 0;
+                upscaleType.Enabled = false;
+                var notice = new Label { Text = L.S("home.noDlss"), ForeColor = Color.FromArgb(255, 170, 120), Font = new Font("Segoe UI Semibold", 10f), AutoSize = true, MaximumSize = new Size(640, 0), BackColor = Color.Transparent };
+                notice.Location = new Point(28, y);
+                page.Controls.Add(notice);
+                y += notice.PreferredHeight + 18;
+            }
+            dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss";
+            upscaleType.SelectedIndexChanged += delegate { dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss"; };
+            if (dlssCapable && NvidiaIndicator.On())
+            {
+                var hide = FlatButton(L.S("g.indicator"), AccentDark);
+                hide.SetBounds(28, y, 600, 34);
+                hide.Click += delegate
+                {
+                    if (NvidiaIndicator.SwitchOff()) { hide.Enabled = false; hide.Text = L.S("g.indicator.off"); }
+                };
+                tips.SetToolTip(hide, L.S("g.indicator.d"));
+                page.Controls.Add(hide);
+                y += 46;
+            }
+            outputFilter = Choice(OutputFilters, "upscale", false);
+            Row(page, ref y, "g.filter", outputFilter, 300, "g.filter.d");
+            hdr = Check("g.hdr", settings["hdr"] == "1");
+            CheckRow(page, ref y, hdr, null);
+            stretch = Check("g.stretch", settings["stretch"] == "1");
+            CheckRow(page, ref y, stretch, null);
+            return page;
+        }
+
+        Control BuildControls()
+        {
+            var page = NewPage(L.S("nav.controls"));
+            int y = 70;
+            stickGyro = Check("c.stick", settings["stickGyro"] != "0");
+            CheckRow(page, ref y, stickGyro, "c.stick.d");
+            padAutoAssign = Check("c.autoAssign", settings["padAutoAssign"] != "0");
+            CheckRow(page, ref y, padAutoAssign, "c.autoAssign.d");
+            triggerSlider = new TrackBar();
+            SliderRow(page, ref y, "c.triggers", triggerSlider, (int)Clamp(settings["triggerStrength"], 0, 100, 66), TriggerText, "c.triggers.d");
+            rumbleSlider = new TrackBar();
+            SliderRow(page, ref y, "c.vibration", rumbleSlider, (int)Clamp(settings["rumble"], 0, 100, 100), PercentText, "c.vibration.d");
+            padHapticsSlider = new TrackBar();
+            SliderRow(page, ref y, "c.padHaptics", padHapticsSlider, (int)Clamp(settings["padHaptics"], 0, 100, 20), PercentText, "c.padHaptics.d");
+            tiltDegrees = Number(10, 90, 5, 0, Clamp(settings["tiltDegrees"], 10, 90, 45));
+            Row(page, ref y, "c.tilt", tiltDegrees, 90, "c.tilt.d");
+            microphone = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
+            Field(microphone);
+            microphone.Items.Add(L.S("c.mic.default"));
+            foreach (var name in Microphones.Names()) microphone.Items.Add(name);
+            if (settings["microphone"].Length > 0 && !microphone.Items.Contains(settings["microphone"])) microphone.Items.Add(settings["microphone"]);
+            microphone.SelectedIndex = settings["microphone"].Length > 0 ? microphone.Items.IndexOf(settings["microphone"]) : 0;
+            Row(page, ref y, "c.mic", microphone, 380, "c.mic.d");
+            sensitivity = Number(0.1m, 10m, 0.5m, 1, Clamp(settings["mouseSensitivity"], 0.1m, 10m, 4m));
+            Row(page, ref y, "c.mouse", sensitivity, 90, "c.mouse.d");
+            touchpad = Check("c.mouseTouch", settings["mouseTouchpad"] != "0");
+            CheckRow(page, ref y, touchpad, null);
+            touchKey = Choice(TouchKeys, "touchKey", false);
+            Row(page, ref y, "c.touchKey", touchKey, 300, "c.touchKey.d");
+            mouseGyro = Check("c.mouseTilt", settings["mouseGyro"] == "1");
+            CheckRow(page, ref y, mouseGyro, null);
+            gyroScale = Number(0.1m, 3m, 0.1m, 1, Clamp(settings["mouseGyroScale"], 0.1m, 3m, 0.5m));
+            Row(page, ref y, "c.mouseTiltStrength", gyroScale, 90, null);
+            return page;
+        }
+
+        Control BuildAdvanced()
+        {
+            var page = NewPage(L.S("nav.advanced"));
+            int y = 70;
+            language = Choice(Languages, "language", false);
+            Row(page, ref y, "a.gameLanguage", language, 300, null);
+            overlay = Choice(Overlays, "overlay", false);
+            Row(page, ref y, "a.overlay", overlay, 300, null);
+            pipelines = Choice(PipelineModes, "pipelines", false);
+            Row(page, ref y, "a.shaders", pipelines, 300, "a.shaders.d");
+            gpu = Field(new TextBox { Text = settings["gpu"] });
+            Row(page, ref y, "a.gpu", gpu, 220, "a.gpu.d");
+            nativeRt = Check("a.rt", settings["nativeRt"] != "0");
+            if (GraphicsCards.SoftwareRayTracing(settings["gpu"]))
+            {
+                nativeRt.Checked = false;
+                nativeRt.Enabled = false;
+                nativeRt.Text = L.S("a.rt.gtx");
+            }
+            CheckRow(page, ref y, nativeRt, "a.rt.d");
+            compileNotice = Check("a.notice", settings["compileNotice"] != "0");
+            CheckRow(page, ref y, compileNotice, null);
+            record = Check("a.record", settings["record"] == "1");
+            CheckRow(page, ref y, record, null);
+            return page;
+        }
+
+        Control BuildAbout()
+        {
+            var page = NewPage(L.S("about.title"));
+            int y = 70;
+            Action<string, Font, Color> add = (text, font, color) =>
+            {
+                var label = new Label { Text = text, Font = font, ForeColor = color, AutoSize = true, MaximumSize = new Size(660, 0), BackColor = Color.Transparent };
+                label.Location = new Point(28, y);
+                page.Controls.Add(label);
+                y += label.PreferredHeight + 14;
+            };
+            add(L.F("about.version", Version()), new Font("Segoe UI Semibold", 11f), Color.White);
+            add(L.S("about.text"), Font, Muted);
+            add(L.S("about.credits"), new Font("Segoe UI Semibold", 11f), Color.White);
+            add(L.S("about.creditList"), Font, Muted);
+            add(L.S("about.links"), new Font("Segoe UI Semibold", 11f), Color.White);
+            var link = new LinkLabel { Text = "github.com/KakaoXI/PlayroomNative", AutoSize = true, LinkColor = Color.FromArgb(120, 190, 255), ActiveLinkColor = Color.White, BackColor = Color.Transparent };
+            link.Location = new Point(28, y);
+            link.LinkClicked += delegate { OpenUrl("https://github.com/KakaoXI/PlayroomNative"); };
+            page.Controls.Add(link);
+            y += 30;
+            var store = new LinkLabel { Text = "recomplauncher.com/game/playroomnative", AutoSize = true, LinkColor = Color.FromArgb(120, 190, 255), ActiveLinkColor = Color.White, BackColor = Color.Transparent };
+            store.Location = new Point(28, y);
+            store.LinkClicked += delegate { OpenUrl("https://recomplauncher.com/game/playroomnative"); };
+            page.Controls.Add(store);
+            y += 40;
+            add(L.S("about.license"), new Font("Segoe UI", 8.5f), Muted);
+            return page;
+        }
+
+        // ---- Layout -----------------------------------------------------------------------------------------------
+
+        void LayoutPages()
+        {
+            if (sidebar == null) return;
+            var size = ClientSize;
+            sidebar.SetBounds(0, 0, SidebarWidth, size.Height);
+            var languageLabel = sidebar.Controls["languageLabel"];
+            if (languageLabel != null) languageLabel.Location = new Point(22, size.Height - 112);
+            uiLanguage.SetBounds(20, size.Height - 88, SidebarWidth - 40, 26);
+            fullscreenButton.SetBounds(20, size.Height - 52, SidebarWidth - 40, 34);
+
+            int left = SidebarWidth + 32, top = 28;
+            int width = Math.Min(size.Width - left - 32, 900);
+            card.SetBounds(left, top, width, size.Height - top * 2);
+            foreach (var page in pages.Values.Where(p => p != home)) page.SetBounds(1, 1, card.Width - 2, card.Height - 2);
+
+            home.SetBounds(SidebarWidth, 0, size.Width - SidebarWidth, size.Height);
+            int x = 48, w = Math.Min(home.Width - 96, 760);
+            int y = Math.Max(36, (size.Height - 640) / 2 + 36);
+            homeTitle.Location = new Point(x - 4, y);
+            homeSubtitle.Location = new Point(x, y + 66);
+            play.SetBounds(x, y + 118, 300, 72);
+            status.SetBounds(x, y + 202, w, 44);
+            dumpBoxPanel.SetBounds(x, y + 252, w, 76);
+            int buttons = 96 + 70 + 120 + 30;
+            dumpBox.SetBounds(14, 34, Math.Max(120, w - 28 - buttons), 26);
+            folderButton.SetBounds(dumpBox.Right + 8, 32, 96, 30);
+            zarButton.SetBounds(folderButton.Right + 6, 32, 70, 30);
+            convert.SetBounds(zarButton.Right + 6, 32, 120, 30);
+            savesButton.SetBounds(x, y + 340, 140, 34);
+            logsButton.SetBounds(x + 150, y + 340, 140, 34);
+            gpuInfo.SetBounds(x, y + 388, w, 64);
+            padsPanel.SetBounds(x, y + 462, Math.Min(w, 620), 112);
+            padsText.SetBounds(14, 36, padsPanel.Width - 28, 72);
+        }
+
+        void ShowPage(string id)
+        {
+            currentPage = id;
+            foreach (var pair in pages) pair.Value.Visible = pair.Key == id;
+            card.Visible = id != "home";
+            foreach (var pair in navButtons)
+            {
+                var selected = pair.Key == id;
+                pair.Value.BackColor = selected ? Color.FromArgb(150, 0, 112, 243) : Color.Transparent;
+            }
+            if (id == "home") RefreshStatus();
+        }
+
+        void ChangeLanguage(string code)
+        {
+            if (code == L.Code) return;
+            Collect();
+            settings["uiLanguage"] = code;
+            SaveSettings(false);
+            L.Use(code);
+            var page = currentPage;
+            BuildUi();
+            ShowPage(page);
+        }
+
+        // ---- Control helpers --------------------------------------------------------------------------------------
+
+        Pane NewPage(string title)
+        {
+            var page = new Pane { BackColor = CardBack, AutoScroll = true };
+            var heading = new Label { Text = title, AutoSize = true, Font = new Font("Segoe UI Semibold", 18f), ForeColor = Color.White, BackColor = Color.Transparent, Location = new Point(24, 18) };
+            page.Controls.Add(heading);
+            return page;
+        }
+
+        void Row(Control page, ref int y, string labelKey, Control control, int width, string descriptionKey)
+        {
+            var label = new Label { Text = L.S(labelKey), AutoSize = false, ForeColor = Color.White, BackColor = Color.Transparent, Font = new Font("Segoe UI Semibold", 10f) };
+            label.SetBounds(28, y + 4, 250, 22);
+            page.Controls.Add(label);
+            control.SetBounds(290, y, width, control.Height);
+            page.Controls.Add(control);
+            y += Math.Max(32, control.Height + 8);
+            y = Description(page, y, descriptionKey, 290) + 10;
+        }
+
+        void CheckRow(Control page, ref int y, CheckBox box, string descriptionKey)
+        {
+            box.SetBounds(26, y, 760, 26);
+            page.Controls.Add(box);
+            y += 28;
+            y = Description(page, y, descriptionKey, 46) + 10;
+        }
+
+        void SliderRow(Control page, ref int y, string labelKey, TrackBar slider, int value, Func<int, string> text, string descriptionKey)
+        {
+            var label = new Label { Text = L.S(labelKey), AutoSize = false, ForeColor = Color.White, BackColor = Color.Transparent, Font = new Font("Segoe UI Semibold", 10f) };
+            label.SetBounds(28, y + 4, 250, 22);
+            page.Controls.Add(label);
+            slider.AutoSize = false;
+            slider.BackColor = CardBack;
+            slider.Minimum = 0;
+            slider.Maximum = 100;
+            slider.TickFrequency = 10;
+            slider.SmallChange = 1;
+            slider.LargeChange = 10;
+            slider.Value = Math.Max(0, Math.Min(100, value));
+            slider.SetBounds(284, y - 2, 300, 30);
+            page.Controls.Add(slider);
+            var shown = new Label { Text = text(slider.Value), AutoSize = false, ForeColor = Color.White, BackColor = Color.Transparent, Font = new Font("Segoe UI Semibold", 10f) };
+            shown.SetBounds(592, y + 4, 180, 22);
+            page.Controls.Add(shown);
+            slider.ValueChanged += delegate { shown.Text = text(slider.Value); };
+            y += 34;
+            y = Description(page, y, descriptionKey, 290) + 10;
+        }
+
+        int Description(Control page, int y, string key, int x)
+        {
+            if (key == null) return y;
+            var text = new Label { Text = L.S(key), AutoSize = true, MaximumSize = new Size(Math.Max(300, 780 - x), 0), ForeColor = Muted, BackColor = Color.Transparent, Font = new Font("Segoe UI", 8.75f) };
+            text.Location = new Point(x, y - 4);
+            page.Controls.Add(text);
+            return y - 4 + text.PreferredHeight;
+        }
+
+        static T Field<T>(T control) where T : Control
+        {
+            control.BackColor = FieldBack;
+            control.ForeColor = Color.White;
+            var combo = control as ComboBox;
+            if (combo != null) combo.FlatStyle = FlatStyle.Flat;
+            var text = control as TextBox;
+            if (text != null) text.BorderStyle = BorderStyle.FixedSingle;
+            var number = control as NumericUpDown;
+            if (number != null) number.BorderStyle = BorderStyle.FixedSingle;
+            return control;
+        }
+
+        ComboBox Choice(string[][] choices, string key, bool editable)
+        {
+            var box = Field(new ComboBox { DropDownStyle = editable ? ComboBoxStyle.DropDown : ComboBoxStyle.DropDownList });
+            foreach (var choice in choices) box.Items.Add(L.S(choice[1]));
+            var current = settings[key].Trim();
+            int selected = -1;
+            for (int index = 0; index < choices.Length; ++index)
+                if (string.Equals(choices[index][0], current, StringComparison.OrdinalIgnoreCase)) selected = index;
+            if (selected >= 0) box.SelectedIndex = selected;
+            else if (editable) box.Text = current;
+            else box.SelectedIndex = 0;
+            box.Tag = choices;
+            return box;
+        }
+
+        static string ChoiceValue(ComboBox box)
+        {
+            var choices = (string[][])box.Tag;
+            if (box.SelectedIndex >= 0 && box.SelectedIndex < choices.Length && box.Text == L.S(choices[box.SelectedIndex][1])) return choices[box.SelectedIndex][0];
+            foreach (var choice in choices) if (L.S(choice[1]) == box.Text) return choice[0];
+            return box.Text.Trim().Replace(" ", "").ToLowerInvariant();   // typed value, e.g. 3440x1440
+        }
+
+        CheckBox Check(string key, bool value)
+        {
+            return new CheckBox { Text = L.S(key), Checked = value, ForeColor = Color.White, BackColor = Color.Transparent, FlatStyle = FlatStyle.Standard, Font = new Font("Segoe UI Semibold", 10f) };
+        }
+
+        static NumericUpDown Number(decimal min, decimal max, decimal step, int decimals, decimal value)
+        {
+            var number = Field(new NumericUpDown { Minimum = min, Maximum = max, Increment = step, DecimalPlaces = decimals });
+            number.Value = Math.Max(min, Math.Min(max, value));
+            return number;
+        }
+
+        Button FlatButton(string text, Color back)
+        {
+            var button = new Button { Text = text, FlatStyle = FlatStyle.Flat, BackColor = back, ForeColor = Color.White, Cursor = Cursors.Hand, Font = new Font("Segoe UI Semibold", 9.5f) };
+            button.FlatAppearance.BorderSize = 0;
+            button.FlatAppearance.MouseOverBackColor = ControlPaint.Light(back, 0.25f);
+            return button;
+        }
+
+        static decimal Clamp(string text, decimal min, decimal max, decimal fallback)
+        {
+            decimal value;
+            if (!decimal.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value)) return fallback;
+            return Math.Max(min, Math.Min(max, value));
+        }
+
+        static string PercentText(int value)
+        {
+            return value == 0 ? L.S("pct.off") : value + "%";
+        }
+
+        static string TriggerText(int value)
+        {
+            if (value == 0) return L.S("pct.off");
+            if (value == 33) return L.F("pct.weak", value);
+            if (value == 66) return L.F("pct.ps5", value);
+            if (value == 100) return L.F("pct.strong", value);
+            return value + "%";
+        }
+
+        static string Version()
+        {
+            try
+            {
+                var readme = Path.Combine(Game.Root, "README.txt");
+                if (File.Exists(readme))
+                {
+                    var first = File.ReadLines(readme).FirstOrDefault() ?? "";
+                    var parts = first.Split(' ');
+                    if (parts.Length > 1 && parts[0] == "PlayroomNative") return parts[1];
+                }
+            }
+            catch (Exception) { }
+            return "(source build)";
+        }
+
+        static void OpenUrl(string url)
+        {
+            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch (Exception) { }
+        }
+
+        static void OpenFolder(string path)
+        {
+            Directory.CreateDirectory(path);
+            Process.Start("explorer.exe", "\"" + path + "\"");
+        }
+
+        // ---- Settings, game and conversion ------------------------------------------------------------------------
+
+        void Collect()
+        {
+            if (dumpBox == null) return;
+            settings["dumpDir"] = dumpBox.Text.Trim();
+            settings["resolution"] = ChoiceValue(resolution);
+            settings["window"] = ChoiceValue(window);
+            settings["fpsLimit"] = ChoiceValue(fps);
+            settings["presentMode"] = ChoiceValue(present);
+            settings["upscaleType"] = ChoiceValue(upscaleType);
+            settings["dlssMode"] = ChoiceValue(dlssMode);
+            settings["upscale"] = ChoiceValue(outputFilter);
+            settings["hdr"] = hdr.Checked ? "1" : "0";
+            settings["stretch"] = stretch.Checked ? "1" : "0";
+            settings["mouseSensitivity"] = sensitivity.Value.ToString("0.0", CultureInfo.InvariantCulture);
+            settings["mouseTouchpad"] = touchpad.Checked ? "1" : "0";
+            settings["mouseGyro"] = mouseGyro.Checked ? "1" : "0";
+            settings["mouseGyroScale"] = gyroScale.Value.ToString("0.0", CultureInfo.InvariantCulture);
+            settings["touchKey"] = ChoiceValue(touchKey);
+            settings["stickGyro"] = stickGyro.Checked ? "1" : "0";
+            settings["microphone"] = microphone.SelectedIndex > 0 ? (string)microphone.SelectedItem : "";
+            settings["rumble"] = rumbleSlider.Value.ToString(CultureInfo.InvariantCulture);
+            settings["padHaptics"] = padHapticsSlider.Value.ToString(CultureInfo.InvariantCulture);
+            settings["triggerStrength"] = triggerSlider.Value.ToString(CultureInfo.InvariantCulture);
+            settings["tiltDegrees"] = ((int)tiltDegrees.Value).ToString(CultureInfo.InvariantCulture);
+            settings["padAutoAssign"] = padAutoAssign.Checked ? "1" : "0";
+            settings["nativeRt"] = nativeRt.Checked ? "1" : "0";
+            settings["language"] = ChoiceValue(language);
+            settings["overlay"] = ChoiceValue(overlay);
+            settings["pipelines"] = ChoiceValue(pipelines);
+            settings["gpu"] = gpu.Text.Trim();
+            settings["record"] = record.Checked ? "1" : "0";
+            settings["compileNotice"] = compileNotice.Checked ? "1" : "0";
+        }
+
+        void SaveSettings(bool show)
+        {
+            try { settings.Save(); }
+            catch (Exception error) { MessageBox.Show(this, L.S("ui.saveError") + error.Message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        }
+
+        void RefreshStatus()
+        {
+            if (status == null) return;
+            var problem = Game.CheckDump(dumpBox.Text.Trim());
+            if (Game.Converted)
+            {
+                status.Text = L.F("home.ready", File.GetLastWriteTime(Game.Exe).ToString("g")) + (problem != null ? "\r\n" + L.S("home.dumpProblem") + problem : "");
+                status.ForeColor = Good;
+                convert.Text = L.S("home.update");
+            }
+            else
+            {
+                status.Text = problem ?? L.S("home.found");
+                status.ForeColor = problem != null ? Bad : Color.White;
+                convert.Text = L.S("home.convert");
+            }
+            play.Enabled = Game.Converted && !running;
+            play.BackColor = play.Enabled ? Accent : Color.FromArgb(60, 70, 100);
+        }
+
+        void Browse()
+        {
+            using (var dialog = new FolderBrowserDialog())
+            {
+                dialog.Description = L.S("dialog.dumpFolder");
+                if (Directory.Exists(dumpBox.Text)) dialog.SelectedPath = dumpBox.Text;
+                if (dialog.ShowDialog(this) == DialogResult.OK) dumpBox.Text = dialog.SelectedPath;
+            }
+        }
+
+        void BrowseArchive()
+        {
+            using (var dialog = new OpenFileDialog())
+            {
+                dialog.Title = L.S("dialog.zar");
+                dialog.Filter = "ZArchive (*.zar)|*.zar";
+                if (File.Exists(dumpBox.Text)) dialog.FileName = dumpBox.Text;
+                if (dialog.ShowDialog(this) == DialogResult.OK) dumpBox.Text = dialog.FileName;
+            }
+        }
+
+        void Convert()
+        {
+            Collect();
+            var problem = Game.CheckDump(settings["dumpDir"]);
+            if (problem != null) { MessageBox.Show(this, problem, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            SaveSettings(false);
+            if (NativePrepare.Available) { ConvertHere(); return; }
+            var installer = Path.Combine(Game.Root, "install.ps1");
+            if (!File.Exists(installer)) { MessageBox.Show(this, L.S("convert.missingInstaller"), Text); return; }
+            // A console window shows the installer's own output; this window waits and refreshes when it ends.
+            var info = new ProcessStartInfo("powershell.exe",
+                "-NoProfile -ExecutionPolicy Bypass -Command \"& '" + installer.Replace("'", "''") + "' -NoShortcut -DumpDir '" +
+                settings["dumpDir"].Replace("'", "''") + "'; Write-Host ''; Read-Host 'Press Enter to close'\"");
+            info.UseShellExecute = true;
+            info.WorkingDirectory = Game.Root;
+            convert.Enabled = play.Enabled = false;
+            var process = Process.Start(info);
+            new Thread(() =>
+            {
+                process.WaitForExit();
+                BeginInvoke((MethodInvoker)delegate { convert.Enabled = true; RefreshStatus(); ReloadArt(); });
+            }) { IsBackground = true }.Start();
+        }
+
+        // Release package: converts in this process and shows the steps in a small window.
+        void ConvertHere()
+        {
+            var dialog = new Form { Text = L.S("convert.title"), FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false,
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(560, 320), Font = new Font("Segoe UI", 9f), BackColor = CardBack, ForeColor = Color.White };
+            var bar = new ProgressBar { Maximum = 1000 };
+            bar.SetBounds(12, 12, 536, 22);
+            var lines = new TextBox { Multiline = true, ReadOnly = true, ScrollBars = ScrollBars.Vertical, BackColor = FieldBack, ForeColor = Color.White, BorderStyle = BorderStyle.FixedSingle };
+            lines.SetBounds(12, 44, 536, 226);
+            var done = FlatButton(L.S("ui.close"), Accent);
+            done.Enabled = false;
+            done.SetBounds(448, 280, 100, 30);
+            done.Click += delegate { dialog.Close(); };
+            dialog.Controls.AddRange(new Control[] { bar, lines, done });
+            Action<string> add = text => dialog.BeginInvoke((MethodInvoker)delegate { lines.AppendText(text + System.Environment.NewLine); });
+            var dump = settings["dumpDir"];
+            // The worker starts once the window is shown: BeginInvoke needs the window's handle to exist
+            // (starting it before ShowDialog failed on some PCs: "window handle has not been created").
+            dialog.Shown += delegate
+            {
+                new Thread(() =>
+                {
+                    int code = NativePrepare.Run(dump, (fraction, text) => dialog.BeginInvoke((MethodInvoker)delegate
+                    {
+                        bar.Value = (int)Math.Round(Math.Max(0, Math.Min(1, fraction)) * 1000);
+                        lines.AppendText("> " + text + System.Environment.NewLine);
+                    }), add);
+                    add(code == 0 ? L.S("convert.done") : L.S("convert.failed"));
+                    dialog.BeginInvoke((MethodInvoker)delegate { done.Enabled = true; });
+                }) { IsBackground = true }.Start();
+            };
+            dialog.ShowDialog(this);
+            RefreshStatus();
+            ReloadArt();
+        }
+
+        // After a first conversion the game's art is there to show.
+        void ReloadArt()
+        {
+            if (art != null) return;
+            art = LoadArt();
+            if (art == null) return;
+            RenderBackground();
+            Invalidate(true);
+        }
+
+        void Play()
+        {
+            Collect();
+            SaveSettings(false);
+            var launchSettings = new Settings(settings);
+            running = true;
+            play.Enabled = convert.Enabled = false;
+            play.Text = L.S("home.starting");
+            new Thread(() =>
+            {
+                string message;
+                try
+                {
+                    using (var process = Game.Start(launchSettings))
+                    {
+                        if (IsDisposed) return;
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            play.Text = L.S("home.running");
+                            WindowState = FormWindowState.Minimized;
+                        });
+                        process.WaitForExit();
+                        message = Game.ExitMessage(process.ExitCode);
+                        if (message != null) message += "\r\n" + L.S("play.logHint");
+                    }
+                }
+                catch (Exception error) { message = error.Message; }
+                if (IsDisposed) return;
+                BeginInvoke((MethodInvoker)delegate
+                {
+                    running = false;
+                    play.Text = L.S("home.play");
+                    convert.Enabled = true;
+                    RefreshStatus();
+                    WindowState = FormWindowState.Normal;
+                    if (message != null) MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                });
+            }) { IsBackground = true }.Start();
+        }
+    }
+}
