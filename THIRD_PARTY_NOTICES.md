@@ -1,7 +1,7 @@
 # Third-party notices
 
-This repository contains only original code, scripts, documentation and game patch data. Third-party projects are
-downloaded from their official sources by the build scripts and are not stored here.
+The build scripts download third-party dependencies from their official sources. Adapted code in the launcher
+and runtime patches is credited below.
 
 The Windows release package (`PlayroomNative-<version>-Windows-x64.zip`, made by `Tools/package_release.ps1`)
 redistributes binaries: AnyKyty built from the commit named in its `SOURCE.txt` with the project's patches from
@@ -15,7 +15,8 @@ runtime DLLs (GCC runtime library exception; winpthreads: MIT-style) and the Not
 |---|---|---|
 | [AnyKyty](https://github.com/simnJS/AnyPS5/tree/AnyKyty) (simnJS/AnyPS5, branch `AnyKyty`) | runtime: relinker, system libraries, Kyty graphics core; built from source | GPL-2.0 |
 | [AnyPS5](https://github.com/boykopovar/AnyPS5) by boykopovar and contributors | upstream of AnyKyty's relinker and system libraries | GPL-2.0-only |
-| [KytyPS5](https://github.com/KytyPS5/KytyPS5) / Kyty by InoriRus and contributors | upstream of AnyKyty's graphics core | see the project |
+| [KytyPS5](https://github.com/KytyPS5/KytyPS5) / Kyty by InoriRus and contributors | upstream of AnyKyty's graphics core and source of the DualSense USB and Bluetooth speaker implementation in patch `0010` | GPL-2.0 |
+| [AstroHybrid](https://github.com/imnotsharingmyname/pcportastrobot) | DualSense speaker activation and automatic player-1 assignment used as references for patch `0010` | see the project |
 | [Kestrel](https://github.com/Yugendren/Kestrel) by yugendren | source of the timestep patch data ported to `Source/patches/PPSA01325.toml` | GPL-2.0 |
 | [KytyPS5/ext-ffmpeg-core](https://github.com/KytyPS5/ext-ffmpeg-core) | FFmpeg static libraries required by AnyKyty's build (downloaded, SHA-256 verified) | FFmpeg: LGPL/GPL, see the release |
 | [WinLibs](https://winlibs.com/) GCC, [LLVM](https://llvm.org/) | toolchain (downloaded, SHA-256 verified) | GPL with runtime exception; Apache-2.0 with LLVM exception |

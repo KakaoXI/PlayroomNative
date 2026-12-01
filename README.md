@@ -128,7 +128,9 @@ DLSS support is the work of [miomjon](https://github.com/miomjon/PlayroomNative-
 
 ## Controls
 
-- **DualSense / controllers**: work directly (DualSense haptics included).
+- **DualSense** works over USB and Bluetooth, including the built-in speaker and haptics. You can connect or
+  reconnect a controller during play. With multiple controllers, the last one to connect or send a button
+  press takes player 1. Set `ANYPS5_PAD_AUTO_ASSIGN=0` to keep fixed player assignments.
 - **Motion (tilt)**: DualSense, DualShock 4 and Switch Pro have a motion sensor and use it. **Xbox controllers (One,
   Series, 360) and most other pads have none**, so tilting them does nothing: instead, **hold Back** (View / Select)
   **and push the right stick** the way you would tilt. The pad stays tilted as long as you hold the stick, and you can
@@ -187,6 +189,7 @@ The AnyKyty source is used with the project patches in `Source/anykyty-patches/`
 | `0007-windows-resource-compiler.patch` | MinGW resource compilation works in Windows paths with spaces (by miomjon). |
 | `0008-cuda-before-guest-arena.patch` | With DLSS or Frame Generation chosen, CUDA (which NVIDIA's DLSS runs on) starts before AnyKyty reserves the guest address space, while the range below 512 GB, where the game maps memory at fixed addresses, is held. Without it `cuInit` fails with out of memory and DLSS never starts. |
 | `0009-held-tilt-trigger-rumble.patch` | Tilt that holds: on pads without a motion sensor, Back + right stick sets the angle (up to `ANYPS5_TILT_MAX_DEGREES`, default 45) and the accelerometer leans with it, so the game sees the controller tilted (zip lines); the mouse holds its tilt the same way. Off a DualSense, audio haptics reach the motors at `ANYPS5_HAPTICS_RUMBLE` percent (default 30), and only vibration effects rumble Xbox triggers, not resistance. |
+| `0010-dualsense-speaker-hotplug.patch` | DualSense speaker audio over USB and Bluetooth, Windows controller reconnection, and automatic player-1 assignment. |
 
 The build also maps source paths to relative ones (`-ffile-prefix-map`) so the binaries carry no build-machine folder
 names.
