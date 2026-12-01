@@ -60,7 +60,7 @@ namespace PlayroomNative
         const int TipCount = 15;
         Button play, convert, savesButton, logsButton, folderButton, zarButton, fullscreenButton;
         ComboBox resolution, window, fps, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
-            touchKey, uiLanguage;
+            touchKey, uiLanguage, memoryMode;
         CheckBox hdr, stretch, touchpad, record, compileNotice, trophyNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt;
         NumericUpDown sensitivity, gyroScale, tiltDegrees;
         TrackBar triggerSlider, rumbleSlider, padHapticsSlider;
@@ -76,6 +76,7 @@ namespace PlayroomNative
             new[] { "quality", "Quality" }, new[] { "balanced", "Balanced" }, new[] { "performance", "Performance" },
             new[] { "ultra-performance", "Ultra Performance" } };
         static readonly string[][] OutputFilters = { new[] { "off", "filter.off" }, new[] { "fsr", "filter.fsr" }, new[] { "cmaa2", "filter.cmaa2" }, new[] { "rcas", "filter.rcas" } };
+        static readonly string[][] MemoryModes = { new[] { "auto", "a.memory.auto" }, new[] { "performance", "a.memory.performance" }, new[] { "saving", "a.memory.saving" } };
         static readonly string[][] PipelineModes = { new[] { "default", "a.shaders.default" }, new[] { "2", "a.shaders.fewer" }, new[] { "0", "a.shaders.wait" } };
         static readonly string[][] Languages = {
             new[] { "auto", "a.followWindows" }, new[] { "1", "English (US)" }, new[] { "18", "English (UK)" }, new[] { "5", "Italiano" },
@@ -647,6 +648,8 @@ namespace PlayroomNative
             Row(page, ref y, "a.overlay", overlay, 300, null);
             pipelines = Choice(PipelineModes, "pipelines", false);
             Row(page, ref y, "a.shaders", pipelines, 300, "a.shaders.d");
+            memoryMode = Choice(MemoryModes, "memoryMode", false);
+            Row(page, ref y, "a.memory", memoryMode, 300, "a.memory.d");
             gpu = Field(new TextBox { Text = settings["gpu"] });
             Row(page, ref y, "a.gpu", gpu, 220, "a.gpu.d");
             nativeRt = Check("a.rt", settings["nativeRt"] != "0");
@@ -660,7 +663,7 @@ namespace PlayroomNative
             compileNotice = Check("a.notice", settings["compileNotice"] != "0");
             CheckRow(page, ref y, compileNotice, null);
             record = Check("a.record", settings["record"] == "1");
-            CheckRow(page, ref y, record, null);
+            CheckRow(page, ref y, record, "a.record.d");
             return page;
         }
 
@@ -1075,6 +1078,7 @@ namespace PlayroomNative
             settings["language"] = ChoiceValue(language);
             settings["overlay"] = ChoiceValue(overlay);
             settings["pipelines"] = ChoiceValue(pipelines);
+            settings["memoryMode"] = ChoiceValue(memoryMode);
             settings["gpu"] = gpu.Text.Trim();
             settings["record"] = record.Checked ? "1" : "0";
             settings["compileNotice"] = compileNotice.Checked ? "1" : "0";
@@ -1202,6 +1206,21 @@ namespace PlayroomNative
         {
             Collect();
             SaveSettings(false);
+            // An update leaves the converted game with the earlier engine: convert it again first (NativePrepare).
+            if (NativePrepare.RuntimeChanged && Game.CheckDump(settings["dumpDir"]) == null)
+            {
+                MessageBox.Show(this, L.S("play.reconvert"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                ConvertHere();
+                if (!Game.Converted || NativePrepare.RuntimeChanged) return;   // the conversion window said what failed
+            }
+            if (settings.UpscaleType == "dlss")
+            {
+                try
+                {
+                    DlssFix.Offer(this, DlssProfiles.ModelDirectory());
+                }
+                catch (InvalidOperationException) { }
+            }
             var launchSettings = new Settings(settings);
             running = true;
             var watcher = settings["trophyNotice"] != "0" ? new TrophyWatcher(settings) : null;
@@ -1210,7 +1229,7 @@ namespace PlayroomNative
             play.Text = L.S("home.starting");
             new Thread(() =>
             {
-                string message;
+                string message, report = null;
                 try
                 {
                     using (var process = Game.Start(launchSettings))
@@ -1222,6 +1241,11 @@ namespace PlayroomNative
                             WindowState = FormWindowState.Minimized;
                         });
                         process.WaitForExit();
+                        if (launchSettings["record"] == "1")
+                        {
+                            try { report = Recording.Summarize(Game.LastRecording, launchSettings); }
+                            catch (Exception) { report = null; }
+                        }
                         message = Game.ExitMessage(process.ExitCode);
                         if (message != null) message += "\r\n" + L.S("play.logHint");
                     }
@@ -1237,6 +1261,13 @@ namespace PlayroomNative
                     RefreshStatus();
                     WindowState = FormWindowState.Normal;
                     if (message != null) MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                    if (report != null)
+                    {
+                        // Show the report in its folder, selected, so it can be attached to a bug report.
+                        MessageBox.Show(this, L.S("rec.saved"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                        try { Process.Start("explorer.exe", "/select,\"" + report + "\""); }
+                        catch (Exception) { }
+                    }
                 });
             }) { IsBackground = true }.Start();
         }

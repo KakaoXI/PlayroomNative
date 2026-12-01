@@ -126,6 +126,39 @@ namespace PlayroomNative
         public static string RuntimeDir { get { return Path.Combine(Game.Root, "runtime"); } }
         public static bool Available { get { return File.Exists(Path.Combine(RuntimeDir, "relinker.exe")); } }
 
+        // The runtime a converted game was made with, written beside it (Output\anykyty\PlayroomNative.runtime). An
+        // update of the package (from this launcher, RecompLauncher or by hand) leaves the converted game, and with it
+        // the engine libraries it runs, as they were; a different runtime makes Play convert the game again first, so
+        // the game never runs an earlier version's engine. Conversions made before this stamp existed count as different.
+        static string StampPath { get { return Path.Combine(Game.GameDir, "PlayroomNative.runtime"); } }
+
+        public static string RuntimeFingerprint()
+        {
+            var text = new StringBuilder(Updater.Current() ?? "source");
+            foreach (var name in new[] { "relinker.exe", Path.Combine("patches", "PPSA01325.toml") })
+            {
+                var file = new FileInfo(Path.Combine(RuntimeDir, name));
+                text.Append(' ').Append(file.Exists ? file.Length : -1);
+            }
+            long total = 0;
+            int count = 0;
+            var libs = new DirectoryInfo(Path.Combine(RuntimeDir, "libs"));
+            if (libs.Exists) foreach (var file in libs.GetFiles()) { total += file.Length; ++count; }
+            text.Append(' ').Append(count).Append('/').Append(total);
+            return text.ToString();
+        }
+
+        public static bool RuntimeChanged
+        {
+            get
+            {
+                if (!Available || !Game.Converted) return false;
+                try { return !File.Exists(StampPath) || File.ReadAllText(StampPath).Trim() != RuntimeFingerprint(); }
+                catch (IOException) { return true; }
+                catch (UnauthorizedAccessException) { return true; }
+            }
+        }
+
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern bool CreateHardLink(string fileName, string existingFileName, IntPtr securityAttributes);
 
@@ -216,6 +249,7 @@ namespace PlayroomNative
                 Directory.CreateDirectory(fonts);
                 foreach (var font in Directory.GetFiles(Path.Combine(RuntimeDir, "fonts"), "*.ttf")) CopyIfChanged(font, Path.Combine(fonts, Path.GetFileName(font)));
                 if (!File.Exists(Game.Exe)) { log("The relinker did not write AstroPlayroom.exe."); return 1; }
+                File.WriteAllText(StampPath, RuntimeFingerprint(), new UTF8Encoding(false));
                 report(1.0, "Ready");
                 return 0;
             }

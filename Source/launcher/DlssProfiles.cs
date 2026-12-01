@@ -83,6 +83,57 @@ namespace PlayroomNative
             return folder;
         }
 
+        // NVIDIA's DLSS packages hold two nvngx_dlss.dll: the release one (bin\x64) and a development one
+        // (bin\x64\development, or the SDK's dev folder) that always draws "DLSS SDK - DO NOT DISTRIBUTE - CONTACT NVIDIA
+        // TO OBTAIN DLLs FOR YOUR TITLE" over the game; no setting hides it. Same version number, so the text itself
+        // tells them apart. The answer is kept per file (path, size, date): the file is about 60 MB.
+        static string checkedDll;
+        static bool checkedDevelopment;
+
+        public static bool DevelopmentDll(string folder)
+        {
+            try
+            {
+                var file = new FileInfo(Path.Combine(folder, "nvngx_dlss.dll"));
+                if (!file.Exists) return false;
+                var key = file.FullName + "|" + file.Length + "|" + file.LastWriteTimeUtc.Ticks;
+                if (key == checkedDll) return checkedDevelopment;
+                checkedDevelopment = ContainsWatermark(file.FullName);
+                checkedDll = key;
+                return checkedDevelopment;
+            }
+            catch (IOException) { return false; }
+            catch (UnauthorizedAccessException) { return false; }
+        }
+
+        public static bool ContainsWatermark(string path)
+        {
+            {
+                var marker = System.Text.Encoding.ASCII.GetBytes("DO NOT DISTRIBUTE");
+                bool found = false;
+                using (var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read))
+                {
+                    var buffer = new byte[1 << 20];
+                    int kept = 0, read;
+                    while (!found && (read = stream.Read(buffer, kept, buffer.Length - kept)) > 0)
+                    {
+                        int length = kept + read;
+                        for (int index = 0; index + marker.Length <= length && !found; ++index)
+                        {
+                            if (buffer[index] != marker[0]) continue;
+                            int matched = 1;
+                            while (matched < marker.Length && buffer[index + matched] == marker[matched]) ++matched;
+                            found = matched == marker.Length;
+                        }
+                        // Keep the tail, so a marker across two reads is still found.
+                        kept = Math.Min(marker.Length - 1, length);
+                        Buffer.BlockCopy(buffer, length - kept, buffer, 0, kept);
+                    }
+                }
+                return found;
+            }
+        }
+
         public static string ModelDirectory()
         {
             var configured = Environment.GetEnvironmentVariable("KYTY_DLSS_FOLDER");

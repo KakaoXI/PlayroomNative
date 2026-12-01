@@ -128,6 +128,18 @@
       "defaults": { "hdr": "0" }
     },
     {
+      "id": "memorymode",
+      "label": "Memory",
+      "help": "Performance loads the game's memory up front. Saving loads it when first used (up to ~6 GB less RAM). Automatic saves on PCs with 16 GB or less.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Automatic", "set": { "memoryMode": "auto" } },
+        { "label": "Performance", "set": { "memoryMode": "performance" } },
+        { "label": "Saving (16 GB PCs)", "set": { "memoryMode": "saving" } }
+      ],
+      "defaults": { "memoryMode": "performance" }
+    },
+    {
       "id": "mouse",
       "label": "Mouse camera speed",
       "help": "Press the middle mouse button (or F7) in game to capture the mouse as the camera.",

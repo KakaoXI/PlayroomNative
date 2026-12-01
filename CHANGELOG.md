@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.3-preview — 2026-12-01
+
+- **Updates no longer leave the game on an earlier engine**: RecompLauncher (and an update by hand) replaced the launcher but kept the converted game with the engine libraries it was converted with, so players on v0.3.2 still ran v0.2's engine (no trigger strength). The conversion now writes `Output\anykyty\PlayroomNative.runtime`; when the runtime differs, Play (launcher or `--play`, with a progress window) converts the game again first. Saves and trophies stay.
+- **The "DLSS SDK - DO NOT DISTRIBUTE" text is gone**: it comes from NVIDIA's development `nvngx_dlss.dll` (RecompLauncher users had it), which always draws it. Play now finds that DLL (`DlssProfiles.ContainsWatermark`) and offers to download NVIDIA's release DLL from NVIDIA's own GitHub (`NVIDIA/DLSS`, `lib/Windows_x86_64/rel`), checks its NVIDIA signature and that it has no watermark, and keeps the development one as `nvngx_dlss.development.dll` (`DlssFix.cs`).
+- **Memory mode** (Advanced → Memory): Performance maps the game's memory up front as before; Saving maps it when first used (up to ~6 GB less RAM, `KYTY_DIRECT_MEMORY_PAGES=demand`); Automatic saves on PCs with 16 GB or less. The default stays Performance until Saving has more testing.
+- **Performance recordings for bug reports** (Advanced → "Record performance", `0015-frame-times-memory-log.patch`): every frame time (`frames.txt`, `KYTY_FRAME_TIMES`) and a memory line every 10 s (`[kyty-memory]`: private bytes, working set, video memory against its budget, host-visible memory). When the game closes the launcher writes `report.txt` (PC, settings, frame pacing, memory; no folder paths) and shows it. `PlayroomNative.exe --report <folder>` writes it again; `Tools/frame_stats.py` sums up recordings for development.
+
 ## v0.3.2-preview — 2026-12-01
 
 - **Trigger strength "Off" from RecompLauncher works**: slider values stored with decimals (`0.0`) were not read, so the game used full strength. All sliders read decimals now.

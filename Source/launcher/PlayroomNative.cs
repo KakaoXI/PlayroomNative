@@ -45,6 +45,7 @@ namespace PlayroomNative
             new[] { "upscale", "off" },              // off | fsr | cmaa2 | rcas     -> ANYPS5_UPSCALE
             new[] { "hdr", "0" },                    // 0 | 1                        -> KYTY_HDR
             new[] { "stretch", "0" },                // 0 | 1                        -> KYTY_STRETCH
+            new[] { "memoryMode", "performance" },   // auto | performance | saving  -> KYTY_DIRECT_MEMORY_PAGES=demand when saving (auto: 16 GB PCs)
             new[] { "pipelines", "default" },        // default | 0 | 1 | 2          -> KYTY_ASYNC_PIPELINES
             new[] { "gpu", "" },                     // part of a GPU name, empty = automatic -> ANYPS5_GPU
             new[] { "mouseSensitivity", "4" },       // 0.1 .. 10, written into the keyboard/mouse profile
@@ -244,6 +245,9 @@ namespace PlayroomNative
             if (upscale == "fsr" || upscale == "cmaa2" || upscale == "rcas") env["ANYPS5_UPSCALE"] = upscale;
             if (settings["hdr"] == "1") env["KYTY_HDR"] = "1";
             if (settings["stretch"] == "1") env["KYTY_STRETCH"] = "1";
+            // Saving: the game's memory is mapped when it is first used instead of up front (up to ~6 GB less at the
+            // start, a few more small hitches the first time an area is used). "auto" saves on PCs with 16 GB or less.
+            if (HostMemory.Saving(settings["memoryMode"])) env["KYTY_DIRECT_MEMORY_PAGES"] = "demand";
             var pipelines = settings["pipelines"].Trim();
             if (pipelines == "0" || pipelines == "1" || pipelines == "2") env["KYTY_ASYNC_PIPELINES"] = pipelines;
             if (!string.IsNullOrWhiteSpace(settings["gpu"])) env["ANYPS5_GPU"] = settings["gpu"].Trim();
@@ -286,6 +290,7 @@ namespace PlayroomNative
                 env["APS5_VIDEOOUT_TELEMETRY_DIR"] = telemetryDir;
                 env["KYTY_SESSION_LOG"] = System.IO.Path.Combine(telemetryDir, "session.log");
                 env["KYTY_PIPELINE_STALL_LOG_MS"] = "16";
+                env["KYTY_FRAME_TIMES"] = System.IO.Path.Combine(telemetryDir, "frames.txt");
             }
             return env;
         }
@@ -306,6 +311,9 @@ namespace PlayroomNative
             if (updated != text) File.WriteAllText(profile, updated);
         }
 
+        // The recording folder of the last start (setting record=1), or null.
+        public static string LastRecording;
+
         // Starts the game through cmd.exe so its console output goes to Logs\anykyty_run.log and the game keeps
         // running if the launcher window is closed.
         public static Process Start(Settings settings)
@@ -319,6 +327,7 @@ namespace PlayroomNative
             if (settings.FrameGeneration != "off") env["PLAYROOM_STREAMLINE_DIR"] = DlssProfiles.FrameGenerationDirectory();
             var executable = DlssProfiles.Executable(settings);
             if (telemetryDir != null) Directory.CreateDirectory(telemetryDir);
+            LastRecording = telemetryDir;
             var log = System.IO.Path.Combine(telemetryDir ?? LogDir, telemetryDir != null ? "run.log" : "anykyty_run.log");
             var info = new ProcessStartInfo("cmd.exe", "/d /s /c \"\"" + executable + "\" > \"" + log + "\" 2>&1\"");
             info.WorkingDirectory = GameDir;
@@ -360,7 +369,7 @@ namespace PlayroomNative
         {
             Game.Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             string settingsPath = Path.Combine(Game.Root, "PlayroomNative.settings.json");
-            string game = null, page = "home", toastTest = null;
+            string game = null, page = "home", toastTest = null, reportFolder = null;
             bool updated = false;
             bool play = false, prepare = false, printEnv = false;
             for (int index = 0; index < args.Length; ++index)
@@ -383,6 +392,7 @@ namespace PlayroomNative
                 else if (arg == "--page" && index + 1 < args.Length) page = args[++index].ToLowerInvariant();
                 else if (arg == "--toast-test" && index + 1 < args.Length) toastTest = args[++index];
                 else if (arg == "--updated") updated = true;
+                else if (arg == "--report" && index + 1 < args.Length) reportFolder = Path.GetFullPath(args[++index]);
                 else if (arg == "--settings" && index + 1 < args.Length) settingsPath = Path.GetFullPath(args[++index]);
                 else if (arg == "--help" || arg == "/?") { Console.WriteLine("PlayroomNative.exe [--play | --prepare] [--game <dump folder>] [--settings <file>]"); return 0; }
                 else { Console.Error.WriteLine("Unknown argument: " + args[index]); return 2; }
@@ -398,6 +408,14 @@ namespace PlayroomNative
             if (game != null) settings["dumpDir"] = Path.GetFullPath(game);
             if (!File.Exists(settingsPath) || game != null) settings.Save();
 
+            if (reportFolder != null)
+            {
+                // Writes report.txt for a recording folder again (Logs\measure_<date>) and prints it.
+                var report = Recording.Summarize(reportFolder, settings);
+                if (report == null) { Console.Error.WriteLine("not a recording folder: " + reportFolder); return 2; }
+                Console.Write(File.ReadAllText(report));
+                return 0;
+            }
             if (toastTest != null)
             {
                 // Shows the notice of one trophy (its id) as it appears over the game, then exits.
@@ -427,6 +445,35 @@ namespace PlayroomNative
             {
                 try
                 {
+                    if (NativePrepare.RuntimeChanged)
+                    {
+                        // Started by RecompLauncher after an update: the converted game still has the earlier engine.
+                        var problem = string.IsNullOrEmpty(settings["dumpDir"]) ? "no dump folder is set" : Game.CheckDump(settings["dumpDir"]);
+                        if (problem == null)
+                        {
+                            Console.WriteLine("The game was converted by an earlier PlayroomNative: converting it again for this version first (a few minutes; your dump is only read).");
+                            L.Use(settings["uiLanguage"]);
+                            Application.EnableVisualStyles();
+                            var code = ConvertWindow.Run(settings["dumpDir"]);
+                            if (code != 0) return code;
+                        }
+                        else Console.Error.WriteLine("The game was converted by an earlier PlayroomNative and cannot be converted again (" + problem + "): starting the earlier conversion.");
+                    }
+                    if (settings.UpscaleType == "dlss")
+                    {
+                        try
+                        {
+                            var folder = DlssProfiles.ModelDirectory();
+                            if (DlssProfiles.DevelopmentDll(folder))
+                            {
+                                Console.Error.WriteLine("runtime\\dlss\\nvngx_dlss.dll is NVIDIA's development DLL: it draws \"DLSS SDK - DO NOT DISTRIBUTE\" over the game.");
+                                L.Use(settings["uiLanguage"]);
+                                Application.EnableVisualStyles();
+                                DlssFix.Offer(null, folder);
+                            }
+                        }
+                        catch (InvalidOperationException) { }
+                    }
                     using (var process = Game.Start(settings))
                     {
                         // Trophy notices need a message loop: it runs until the game ends.
@@ -444,6 +491,11 @@ namespace PlayroomNative
                             }
                         }
                         process.WaitForExit();
+                        if (settings["record"] == "1")
+                        {
+                            var report = Recording.Summarize(Game.LastRecording, settings);
+                            if (report != null) Console.WriteLine("Performance report: " + report);
+                        }
                         var message = Game.ExitMessage(process.ExitCode);
                         if (message != null) Console.Error.WriteLine(message + " Log: Logs\\anykyty_run.log");
                         return process.ExitCode;
