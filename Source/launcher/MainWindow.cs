@@ -46,15 +46,22 @@ namespace PlayroomNative
         readonly Dictionary<string, Control> pages = new Dictionary<string, Control>();
         readonly Dictionary<string, Button> navButtons = new Dictionary<string, Button>();
         ToolTip tips;
-        Pane sidebar, card, home, dumpBoxPanel, padsPanel;
+        Pane sidebar, card, home, dumpBoxPanel, padsPanel, trophiesPage;
+        readonly Dictionary<int, Image> trophyIcons = new Dictionary<int, Image>();
+        readonly Dictionary<int, Control> trophyRows = new Dictionary<int, Control>();
+        readonly Font rowTitleFont = new Font("Segoe UI Semibold", 11f), rowFont = new Font("Segoe UI", 9f);
 
         // Settings controls, rebuilt with the window when the language changes.
         TextBox dumpBox, gpu;
         Label status, homeTitle, homeSubtitle, gpuInfo, padsTitle, padsText;
+        // Tips on the Play page: one every eight seconds, sliding in from the right; a click shows the next one.
+        System.Windows.Forms.Timer tipTimer, tipSlide;
+        int tipIndex, tipSlideStep;
+        const int TipCount = 15;
         Button play, convert, savesButton, logsButton, folderButton, zarButton, fullscreenButton;
         ComboBox resolution, window, fps, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
             touchKey, uiLanguage;
-        CheckBox hdr, stretch, touchpad, record, compileNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt;
+        CheckBox hdr, stretch, touchpad, record, compileNotice, trophyNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt;
         NumericUpDown sensitivity, gyroScale, tiltDegrees;
         TrackBar triggerSlider, rumbleSlider, padHapticsSlider;
 
@@ -234,6 +241,8 @@ namespace PlayroomNative
             pages.Clear();
             navButtons.Clear();
             if (tips != null) tips.Dispose();
+            if (tipTimer != null) { tipTimer.Dispose(); tipTimer = null; }
+            if (tipSlide != null) { tipSlide.Dispose(); tipSlide = null; }
             tips = new ToolTip { AutoPopDelay = 20000 };
 
             BuildSidebar();
@@ -246,6 +255,7 @@ namespace PlayroomNative
             BuildHome();
             pages["graphics"] = BuildGraphics();
             pages["controls"] = BuildControls();
+            pages["trophies"] = BuildTrophies();
             pages["advanced"] = BuildAdvanced();
             pages["about"] = BuildAbout();
             foreach (var page in pages.Values.Where(p => p != home)) card.Controls.Add(page);
@@ -265,7 +275,7 @@ namespace PlayroomNative
             tag.SetBounds(22, 60, SidebarWidth - 34, 36);
             sidebar.Controls.Add(tag);
             int y = 112;
-            foreach (var entry in new[] { new[] { "home", "▶", "nav.home" }, new[] { "graphics", "▣", "nav.graphics" }, new[] { "controls", "◉", "nav.controls" },
+            foreach (var entry in new[] { new[] { "home", "▶", "nav.home" }, new[] { "trophies", "★", "nav.trophies" }, new[] { "graphics", "▣", "nav.graphics" }, new[] { "controls", "◉", "nav.controls" },
                                           new[] { "advanced", "⚙", "nav.advanced" }, new[] { "about", "ⓘ", "nav.about" } })
             {
                 var id = entry[0];
@@ -353,15 +363,46 @@ namespace PlayroomNative
             if (GraphicsCards.DlssCapable(settings["gpu"])) lines.Add(L.S("home.dlssOk"));
             else lines.Add(L.S("home.noDlss"));
             if (GraphicsCards.SoftwareRayTracing(settings["gpu"])) lines.Add(L.S("home.gtx"));
+            try
+            {
+                var book = TrophyBook.Load(settings["dumpDir"], L.Code);
+                if (book != null) lines.Add("★  " + L.F("home.trophies", book.UnlockedCount, book.Trophies.Count));
+            }
+            catch (Exception) { }
             gpuInfo.Text = string.Join("\r\n", lines);
             home.Controls.Add(gpuInfo);
 
-            padsPanel = new Pane { BackColor = Color.FromArgb(160, 5, 12, 34) };
+            padsPanel = new Pane { BackColor = Color.FromArgb(160, 5, 12, 34), Cursor = Cursors.Hand };
             home.Controls.Add(padsPanel);
-            padsTitle = new Label { Text = "🎮  " + L.S("home.padsTitle"), AutoSize = true, BackColor = Color.Transparent, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 10.5f), Location = new Point(14, 10) };
+            padsTitle = new Label { Text = "💡  " + L.S("tips.title"), AutoSize = true, BackColor = Color.Transparent, ForeColor = Color.White, Font = new Font("Segoe UI Semibold", 10.5f), Location = new Point(14, 10) };
             padsPanel.Controls.Add(padsTitle);
-            padsText = new Label { Text = L.S("home.pads"), BackColor = Color.Transparent, ForeColor = Color.FromArgb(205, 220, 245), AutoSize = false, Location = new Point(14, 36) };
+            padsText = new Label { Text = Tip(tipIndex), BackColor = Color.Transparent, ForeColor = Color.FromArgb(205, 220, 245), AutoSize = false, Location = new Point(14, 36), Font = new Font("Segoe UI", 10f) };
             padsPanel.Controls.Add(padsText);
+            padsPanel.Paint += (sender, e) =>
+            {
+                // One dot per tip, the current one bright.
+                const int dot = 6, gap = 6;
+                int left = padsPanel.Width - 14 - TipCount * (dot + gap) + gap, top = 16;
+                for (int index = 0; index < TipCount; ++index)
+                    using (var brush = new SolidBrush(index == tipIndex ? Color.White : Color.FromArgb(80, 255, 255, 255)))
+                        e.Graphics.FillEllipse(brush, left + index * (dot + gap), top, dot, dot);
+            };
+            EventHandler next = delegate { NextTip(); };
+            padsPanel.Click += next;
+            padsText.Click += next;
+            padsTitle.Click += next;
+            tipTimer = new System.Windows.Forms.Timer { Interval = 8000 };
+            tipTimer.Tick += delegate { NextTip(); };
+            tipTimer.Start();
+            tipSlide = new System.Windows.Forms.Timer { Interval = 15 };
+            tipSlide.Tick += delegate
+            {
+                // Slides the new tip in from the right, slowing down at the end.
+                ++tipSlideStep;
+                var t = Math.Min(1.0, tipSlideStep / 16.0);
+                padsText.Left = 14 + (int)((1 - (1 - Math.Pow(1 - t, 3))) * 60);
+                if (t >= 1) tipSlide.Stop();
+            };
         }
 
         Control BuildGraphics()
@@ -426,7 +467,7 @@ namespace PlayroomNative
             rumbleSlider = new TrackBar();
             SliderRow(page, ref y, "c.vibration", rumbleSlider, (int)Clamp(settings["rumble"], 0, 100, 100), PercentText, "c.vibration.d");
             padHapticsSlider = new TrackBar();
-            SliderRow(page, ref y, "c.padHaptics", padHapticsSlider, (int)Clamp(settings["padHaptics"], 0, 100, 20), PercentText, "c.padHaptics.d");
+            SliderRow(page, ref y, "c.padHaptics", padHapticsSlider, (int)Clamp(settings["padHaptics"], 0, 100, 0), PercentText, "c.padHaptics.d");
             tiltDegrees = Number(10, 90, 5, 0, Clamp(settings["tiltDegrees"], 10, 90, 45));
             Row(page, ref y, "c.tilt", tiltDegrees, 90, "c.tilt.d");
             microphone = new ComboBox { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -447,6 +488,137 @@ namespace PlayroomNative
             gyroScale = Number(0.1m, 3m, 0.1m, 1, Clamp(settings["mouseGyroScale"], 0.1m, 3m, 0.5m));
             Row(page, ref y, "c.mouseTiltStrength", gyroScale, 90, null);
             return page;
+        }
+
+        Control BuildTrophies()
+        {
+            trophiesPage = NewPage(L.S("nav.trophies"));
+            FillTrophies();
+            return trophiesPage;
+        }
+
+        // The list is read again each time the page is shown, so trophies won in the last session appear.
+        void FillTrophies()
+        {
+            var page = trophiesPage;
+            page.SuspendLayout();
+            foreach (var old in page.Controls.Cast<Control>().Skip(1).ToList()) { page.Controls.Remove(old); old.Dispose(); }
+            trophyRows.Clear();
+            page.AutoScrollPosition = Point.Empty;
+            int y = 70;
+            TrophyBook book = null;
+            try { book = TrophyBook.Load(settings["dumpDir"], L.Code); } catch (Exception) { }
+            if (book == null)
+            {
+                Description(page, y, "t.none", 28);
+                page.ResumeLayout();
+                return;
+            }
+            trophyNotice = Check("t.notice", settings["trophyNotice"] != "0");
+            trophyNotice.SetBounds(26, y, 760, 26);
+            // Kept at once: the page is rebuilt each time it is shown.
+            trophyNotice.CheckedChanged += delegate { settings["trophyNotice"] = trophyNotice.Checked ? "1" : "0"; };
+            page.Controls.Add(trophyNotice);
+            y += 36;
+            int total = book.Trophies.Count, got = book.UnlockedCount;
+            var summary = new Label { Text = L.F("t.summary", got, total, total == 0 ? 0 : got * 100 / total), AutoSize = true, Font = new Font("Segoe UI Semibold", 13f), ForeColor = Color.White, BackColor = Color.Transparent, Location = new Point(28, y) };
+            page.Controls.Add(summary);
+            y += 36;
+            var bar = new Pane { BackColor = FieldBack };
+            bar.SetBounds(30, y, 520, 10);
+            bar.Paint += (sender, e) =>
+            {
+                using (var fill = new SolidBrush(Accent)) e.Graphics.FillRectangle(fill, 0, 0, total == 0 ? 0 : bar.Width * got / total, bar.Height);
+            };
+            page.Controls.Add(bar);
+            y += 22;
+            y = Description(page, y, "t.note", 28) + 16;
+            foreach (var trophy in book.Trophies.OrderBy(t => t.Grade == 'P' ? 0 : 1).ThenBy(t => t.Id))
+            {
+                var row = TrophyRow(trophy);
+                row.SetBounds(26, y, 760, 76);
+                page.Controls.Add(row);
+                trophyRows[trophy.Id] = row;
+                y += 82;
+            }
+            page.ResumeLayout();
+            var missing = book.Trophies.Select(t => t.Id).Where(id => !trophyIcons.ContainsKey(id)).ToList();
+            if (missing.Count == 0) return;
+            new Thread(() =>
+            {
+                foreach (var id in missing)
+                {
+                    var icon = book.LoadIcon(id);
+                    if (IsDisposed) return;
+                    try
+                    {
+                        BeginInvoke((MethodInvoker)delegate
+                        {
+                            trophyIcons[id] = icon;
+                            Control shown;
+                            if (trophyRows.TryGetValue(id, out shown)) shown.Invalidate();
+                        });
+                    }
+                    catch (InvalidOperationException) { return; }   // the window closed meanwhile
+                }
+            }) { IsBackground = true }.Start();
+        }
+
+        Control TrophyRow(TrophyEntry trophy)
+        {
+            var row = new Pane { BackColor = CardBack };
+            row.Paint += (sender, e) =>
+            {
+                var g = e.Graphics;
+                g.SmoothingMode = SmoothingMode.AntiAlias;
+                bool got = trophy.Unlocked.HasValue, secret = trophy.Hidden && !got;
+                using (var back = new SolidBrush(got ? Color.FromArgb(28, 48, 92) : Color.FromArgb(20, 29, 54))) g.FillRectangle(back, 0, 0, row.Width, row.Height);
+                var iconRect = new Rectangle(6, 6, 64, 64);
+                Image icon;
+                trophyIcons.TryGetValue(trophy.Id, out icon);
+                if (icon != null && !secret)
+                {
+                    if (got) g.DrawImage(icon, iconRect);
+                    else
+                    {
+                        // Locked: grey and faded, as on the console.
+                        var matrix = new System.Drawing.Imaging.ColorMatrix(new[] {
+                            new[] { 0.3f, 0.3f, 0.3f, 0f, 0f }, new[] { 0.59f, 0.59f, 0.59f, 0f, 0f }, new[] { 0.11f, 0.11f, 0.11f, 0f, 0f },
+                            new[] { 0f, 0f, 0f, 0.45f, 0f }, new[] { 0f, 0f, 0f, 0f, 1f } });
+                        using (var attributes = new System.Drawing.Imaging.ImageAttributes())
+                        {
+                            attributes.SetColorMatrix(matrix);
+                            g.DrawImage(icon, iconRect, 0, 0, icon.Width, icon.Height, GraphicsUnit.Pixel, attributes);
+                        }
+                    }
+                }
+                else
+                {
+                    using (var box = new SolidBrush(FieldBack)) g.FillRectangle(box, iconRect);
+                    TextRenderer.DrawText(g, "?", rowTitleFont, iconRect, Muted, TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
+                }
+                var gradeColor = trophy.Grade == 'P' ? Color.FromArgb(190, 215, 240) : trophy.Grade == 'G' ? Color.FromArgb(240, 190, 40) :
+                                 trophy.Grade == 'S' ? Color.FromArgb(200, 205, 215) : Color.FromArgb(205, 130, 70);
+                int right = row.Width - 170;
+                using (var dot = new SolidBrush(gradeColor)) g.FillEllipse(dot, right + 10, 12, 12, 12);
+                TextRenderer.DrawText(g, L.S("t." + trophy.Grade), rowFont, new Rectangle(right + 28, 8, 140, 20), gradeColor, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+                var name = secret ? L.S("t.hidden") : trophy.Name;
+                var detail = secret ? L.S("t.hiddenDetail") : trophy.Detail;
+                TextRenderer.DrawText(g, name, rowTitleFont, new Rectangle(82, 8, right - 88, 24), Color.White, TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                TextRenderer.DrawText(g, detail, rowFont, new Rectangle(82, 33, right - 88, 40), Muted, TextFormatFlags.WordBreak | TextFormatFlags.EndEllipsis | TextFormatFlags.NoPrefix);
+                string status;
+                if (got) status = L.F("t.unlocked", trophy.Unlocked.Value.ToString("d", CultureInfo.CurrentCulture));
+                else if (trophy.Target.HasValue && trophy.Target.Value > 1) status = Math.Min(trophy.Progress ?? 0, trophy.Target.Value) + " / " + trophy.Target.Value;
+                else status = L.S("t.locked");
+                TextRenderer.DrawText(g, status, rowFont, new Rectangle(right + 8, 32, 158, 20), got ? Good : Muted, TextFormatFlags.Left | TextFormatFlags.NoPrefix);
+                if (!got && trophy.Target.HasValue && trophy.Target.Value > 1)
+                {
+                    var share = Math.Min(1.0, (trophy.Progress ?? 0) / (double)trophy.Target.Value);
+                    using (var track = new SolidBrush(FieldBack)) g.FillRectangle(track, right + 10, 56, 140, 6);
+                    using (var fill = new SolidBrush(Accent)) g.FillRectangle(fill, right + 10, 56, (int)(140 * share), 6);
+                }
+            };
+            return row;
         }
 
         Control BuildAdvanced()
@@ -522,6 +694,7 @@ namespace PlayroomNative
             int width = Math.Min(size.Width - left - 32, 900);
             card.SetBounds(left, top, width, size.Height - top * 2);
             foreach (var page in pages.Values.Where(p => p != home)) page.SetBounds(1, 1, card.Width - 2, card.Height - 2);
+            foreach (var row in trophyRows.Values) row.Width = Math.Max(520, trophiesPage.ClientSize.Width - 56);
 
             home.SetBounds(SidebarWidth, 0, size.Width - SidebarWidth, size.Height);
             int x = 48, w = Math.Min(home.Width - 96, 760);
@@ -543,6 +716,24 @@ namespace PlayroomNative
             padsText.SetBounds(14, 36, padsPanel.Width - 28, 72);
         }
 
+        static string Tip(int index)
+        {
+            return L.S("tip." + (index + 1).ToString("00", CultureInfo.InvariantCulture));
+        }
+
+        void NextTip()
+        {
+            if (padsText == null || padsText.IsDisposed) return;
+            tipIndex = (tipIndex + 1) % TipCount;
+            padsText.Text = Tip(tipIndex);
+            padsText.Left = 14 + 60;
+            tipSlideStep = 0;
+            tipSlide.Start();
+            tipTimer.Stop();   // a click restarts the eight seconds
+            tipTimer.Start();
+            padsPanel.Invalidate();
+        }
+
         void ShowPage(string id)
         {
             currentPage = id;
@@ -554,6 +745,7 @@ namespace PlayroomNative
                 pair.Value.BackColor = selected ? Color.FromArgb(150, 0, 112, 243) : Color.Transparent;
             }
             if (id == "home") RefreshStatus();
+            if (id == "trophies") { FillTrophies(); LayoutPages(); }
         }
 
         void ChangeLanguage(string code)
@@ -767,6 +959,7 @@ namespace PlayroomNative
             settings["gpu"] = gpu.Text.Trim();
             settings["record"] = record.Checked ? "1" : "0";
             settings["compileNotice"] = compileNotice.Checked ? "1" : "0";
+            if (trophyNotice != null && !trophyNotice.IsDisposed) settings["trophyNotice"] = trophyNotice.Checked ? "1" : "0";
         }
 
         void SaveSettings(bool show)
@@ -892,6 +1085,8 @@ namespace PlayroomNative
             SaveSettings(false);
             var launchSettings = new Settings(settings);
             running = true;
+            var watcher = settings["trophyNotice"] != "0" ? new TrophyWatcher(settings) : null;
+            if (watcher != null) watcher.Start();
             play.Enabled = convert.Enabled = false;
             play.Text = L.S("home.starting");
             new Thread(() =>
@@ -917,6 +1112,7 @@ namespace PlayroomNative
                 BeginInvoke((MethodInvoker)delegate
                 {
                     running = false;
+                    if (watcher != null) watcher.Dispose();
                     play.Text = L.S("home.play");
                     convert.Enabled = true;
                     RefreshStatus();

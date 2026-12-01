@@ -55,14 +55,15 @@ namespace PlayroomNative
             new[] { "stickGyro", "1" },              // 1: pads without motion sensors: Back + right stick turns it -> ANYPS5_STICK_GYRO
             new[] { "microphone", "" },              // empty: Windows default; else a capture device name -> ANYPS5_AUDIO_IN_DEVICE
             new[] { "rumble", "100" },               // 0 .. 100 %                   -> ANYPS5_RUMBLE
-            new[] { "padHaptics", "20" },            // 0 .. 100 %, the DualSense's fine haptics on other pads' motors -> ANYPS5_HAPTICS_RUMBLE
+            new[] { "padHaptics", "0" },            // 0 .. 100 %, the DualSense's fine haptics on other pads' motors -> ANYPS5_HAPTICS_RUMBLE
             new[] { "triggerStrength", "66" },       // 0 .. 100 % adaptive trigger effects (PS5 default: Medium) -> ANYPS5_TRIGGER_STRENGTH
             new[] { "tiltDegrees", "45" },           // 10 .. 90, Back + right stick / mouse tilt at full deflection -> ANYPS5_TILT_MAX_DEGREES
             new[] { "padAutoAssign", "1" },          // 1: the controller last connected or used is player 1 -> ANYPS5_PAD_AUTO_ASSIGN
             new[] { "nativeRt", "1" },               // 0: ray tracing emulated in shaders, not on RT cores -> KYTY_NATIVE_RT
             new[] { "language", "auto" },            // auto | console language number -> ANYPS5_LANGUAGE
             new[] { "overlay", "0" },                // 0 | 1 | 2                    -> ANYPS5_OVERLAY
-            new[] { "compileNotice", "1" },          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
+            new[] { "compileNotice", "1" },
+            new[] { "trophyNotice", "1" },           // 0 hides the in-game "Trophy unlocked" notice -> ANYPS5_TROPHY_NOTICE          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
             new[] { "record", "0" },
             new[] { "uiLanguage", "auto" },          // launcher language: auto | en | it | ru | fr | es
             new[] { "launcherFullscreen", "0" },     // 1: the launcher window opens full screen (F11 switches)                 // 1: frame telemetry and session log in Logs\measure_<time>
@@ -252,7 +253,7 @@ namespace PlayroomNative
                 env["ANYPS5_MOUSE_GYRO_SCALE"] = Math.Max(0.1, Math.Min(3.0, gyroScale)).ToString("0.0#", CultureInfo.InvariantCulture);
             var touchKey = settings["touchKey"].Trim();
             if (touchKey.Length > 0 && touchKey != "off") env["ANYPS5_MOUSE_TOUCH_KEY"] = touchKey;
-            if (settings["stickGyro"] != "0") { env["ANYPS5_STICK_GYRO"] = "1"; env["ANYPS5_STICK_TOUCH"] = "1"; }
+            if (settings["stickGyro"] != "0") { env["ANYPS5_STICK_GYRO"] = "1"; env["ANYPS5_STICK_TOUCH"] = "1"; env["ANYPS5_TILT_TOGGLE"] = "1"; }
             // A microphone that is not plugged in now would leave the game without one: use the Windows default then.
             var microphone = settings["microphone"].Trim();
             if (microphone.Length > 0 && Microphones.Names().Contains(microphone)) env["ANYPS5_AUDIO_IN_DEVICE"] = microphone;
@@ -276,6 +277,7 @@ namespace PlayroomNative
             var overlay = settings["overlay"].Trim();
             if (overlay == "1" || overlay == "2") env["ANYPS5_OVERLAY"] = overlay;
             if (settings["compileNotice"] == "0") env["ANYPS5_COMPILE_NOTICE"] = "0";
+            env["ANYPS5_TROPHY_NOTICE"] = "0";   // the launcher shows trophies itself (Toast.cs), in every language
             if (settings["record"] == "1")
             {
                 telemetryDir = System.IO.Path.Combine(LogDir, "measure_" + DateTime.Now.ToString("yyyyMMdd_HHmmss", CultureInfo.InvariantCulture));
@@ -345,7 +347,7 @@ namespace PlayroomNative
         {
             Game.Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             string settingsPath = Path.Combine(Game.Root, "PlayroomNative.settings.json");
-            string game = null, page = "home";
+            string game = null, page = "home", toastTest = null;
             bool play = false, prepare = false, printEnv = false;
             for (int index = 0; index < args.Length; ++index)
             {
@@ -365,6 +367,7 @@ namespace PlayroomNative
                 }
                 else if (arg == "--game" && index + 1 < args.Length) game = args[++index];
                 else if (arg == "--page" && index + 1 < args.Length) page = args[++index].ToLowerInvariant();
+                else if (arg == "--toast-test" && index + 1 < args.Length) toastTest = args[++index];
                 else if (arg == "--settings" && index + 1 < args.Length) settingsPath = Path.GetFullPath(args[++index]);
                 else if (arg == "--help" || arg == "/?") { Console.WriteLine("PlayroomNative.exe [--play | --prepare] [--game <dump folder>] [--settings <file>]"); return 0; }
                 else { Console.Error.WriteLine("Unknown argument: " + args[index]); return 2; }
@@ -380,6 +383,24 @@ namespace PlayroomNative
             if (game != null) settings["dumpDir"] = Path.GetFullPath(game);
             if (!File.Exists(settingsPath) || game != null) settings.Save();
 
+            if (toastTest != null)
+            {
+                // Shows the notice of one trophy (its id) as it appears over the game, then exits.
+                L.Use(settings["uiLanguage"]);
+                Application.EnableVisualStyles();
+                var book = TrophyBook.Load(settings["dumpDir"], L.Code);
+                var entry = book != null ? book.Find(int.Parse(toastTest, CultureInfo.InvariantCulture)) : null;
+                using (var watcher = new TrophyWatcher(settings))
+                {
+                    var context = new ApplicationContext();
+                    var quit = new System.Windows.Forms.Timer { Interval = 7000 };
+                    quit.Tick += delegate { context.ExitThread(); };
+                    quit.Start();
+                    watcher.Show(entry ?? new TrophyEntry { Id = 0, Grade = 'P', Name = "Test" });
+                    Application.Run(context);
+                }
+                return 0;
+            }
             if (printEnv)
             {
                 string telemetryDir;
@@ -393,6 +414,20 @@ namespace PlayroomNative
                 {
                     using (var process = Game.Start(settings))
                     {
+                        // Trophy notices need a message loop: it runs until the game ends.
+                        if (settings["trophyNotice"] != "0")
+                        {
+                            L.Use(settings["uiLanguage"]);
+                            Application.EnableVisualStyles();
+                            using (var watcher = new TrophyWatcher(settings))
+                            {
+                                var context = new ApplicationContext();
+                                process.EnableRaisingEvents = true;
+                                process.Exited += delegate { context.ExitThread(); };
+                                watcher.Start();
+                                if (!process.HasExited) Application.Run(context);
+                            }
+                        }
                         process.WaitForExit();
                         var message = Game.ExitMessage(process.ExitCode);
                         if (message != null) Console.Error.WriteLine(message + " Log: Logs\\anykyty_run.log");

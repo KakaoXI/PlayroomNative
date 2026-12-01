@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.1-preview — 2026-12-01
+
+- **Trophies**: a Trophies page in the launcher (icons, names, dates, progress) and a PS5-style trophy notice over the game in every launcher language (`Toast.cs`, `0013-trophy-notice.patch`); `_trophy` is kept by RecompLauncher updates; a record with CRLF line ends no longer stops the game.
+- Tips and curiosities on the Play page.
+- Xbox pads: Back + R3 tilt mode, fine haptics off by default and faint ones left out (`0014-tilt-toggle-haptics-gate.patch`).
+- Xbox pads and keyboard/mouse are not fully smooth in motion sections yet; a motion-sensor controller is recommended.
+
 ## v0.3.0-preview — 2026-12-01
 
 - **New launcher**: a full-window launcher with a sidebar (Play, Graphics, Controls, Advanced, About), in English,
