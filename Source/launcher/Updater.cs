@@ -1,18 +1,22 @@
 // Updates for release packages: the launcher asks GitHub for the latest PlayroomNative release, downloads its Windows
-// package (checked against the SHA-256 GitHub publishes for it) and installs it over this folder once the launcher has
-// closed: saves, trophies, settings and the converted game (Output) are not touched. The launcher then starts again with
+// package (checked against the SHA-256 GitHub publishes for it), unpacks it and lets the new launcher copy itself over
+// this folder once the old one has closed: saves, trophies, settings and the converted game (Output) are not touched. The launcher then starts again with
 // --updated and refreshes the converted game. Not offered in a source build or when RecompLauncher manages the game
 // (it updates it itself). License: GPL-2.0-only (see LICENSE).
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Drawing;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Net;
 using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 using System.Web.Script.Serialization;
+using System.Windows.Forms;
 
 namespace PlayroomNative
 {
@@ -148,32 +152,90 @@ namespace PlayroomNative
             return target;
         }
 
-        // Starts a hidden PowerShell that waits for this launcher to close, installs the package over this folder and
-        // starts the launcher again. The caller closes the launcher right after.
+        // Unpacks the downloaded package and starts its own launcher with --install-update: that launcher waits for this
+        // one to close, copies its package over this folder (InstallInto) and starts the launcher again. No script or
+        // shell is involved. The caller closes the launcher right after.
         public static void Install(string zip)
         {
-            var folder = Path.Combine(Path.GetTempPath(), "PlayroomNative-update");
-            Directory.CreateDirectory(folder);
-            var script = Path.Combine(folder, "install-update.ps1");
-            File.WriteAllText(script, @"param([int]$LauncherId, [string]$Zip, [string]$Root)
-$ErrorActionPreference = 'Stop'
-try { Wait-Process -Id $LauncherId -Timeout 120 } catch { }
-$work = Join-Path ([IO.Path]::GetTempPath()) 'PlayroomNative-update\extracted'
-if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
-Expand-Archive -LiteralPath $Zip -DestinationPath $work -Force
-$package = Get-ChildItem -LiteralPath $work -Directory | Select-Object -First 1
-if (-not $package -or -not (Test-Path -LiteralPath (Join-Path $package.FullName 'PlayroomNative.exe'))) { throw 'not a PlayroomNative package' }
-# Saves, trophies and the converted game live in Output; the settings stay as they are. robocopy matches /XD paths
-# against the package (the source), and any _sd_mem or _trophy folder is left out as well.
-& robocopy.exe $package.FullName $Root /E /R:3 /W:1 /XD (Join-Path $package.FullName 'Output') _sd_mem _trophy /XF PlayroomNative.settings.json /NFL /NDL /NJH /NJS /NP | Out-Null
-if ($LASTEXITCODE -ge 8) { throw ""copying the update failed (robocopy $LASTEXITCODE)"" }
-Remove-Item -LiteralPath $work -Recurse -Force
-Remove-Item -LiteralPath $Zip -Force
-Start-Process -FilePath (Join-Path $Root 'PlayroomNative.exe') -ArgumentList '--updated' -WorkingDirectory $Root
-", new UTF8Encoding(true));
-            var arguments = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File \"" + script + "\" -LauncherId " +
-                            Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture) + " -Zip \"" + zip + "\" -Root \"" + Game.Root + "\"";
-            Process.Start(new ProcessStartInfo("powershell.exe", arguments) { UseShellExecute = false, CreateNoWindow = true });
+            var work = Path.Combine(Path.GetTempPath(), "PlayroomNative-update", "extracted");
+            if (Directory.Exists(work)) Directory.Delete(work, true);
+            ZipFile.ExtractToDirectory(zip, work);
+            var package = Directory.GetDirectories(work).FirstOrDefault();
+            var installer = package == null ? null : Path.Combine(package, "PlayroomNative.exe");
+            if (installer == null || !File.Exists(installer)) throw new InvalidDataException("not a PlayroomNative package");
+            File.Delete(zip);
+            var arguments = "--install-update \"" + Game.Root + "\" " + Process.GetCurrentProcess().Id.ToString(CultureInfo.InvariantCulture);
+            Process.Start(new ProcessStartInfo(installer, arguments) { UseShellExecute = false, WorkingDirectory = package });
+        }
+
+        // Runs in the launcher of an unpacked package (--install-update <folder> <launcher process id>): waits for the
+        // old launcher, copies this package over the folder and starts the launcher there with --updated. Saves,
+        // trophies and the converted game live in Output, which is not copied; the settings file stays as it is.
+        public static int InstallInto(string root, int launcherId)
+        {
+            root = Path.GetFullPath(root).TrimEnd('\\');
+            var package = Path.GetFullPath(Game.Root).TrimEnd('\\');
+            string failure = null;
+            var form = new Form
+            {
+                Text = "PlayroomNative", FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false, TopMost = true,
+                StartPosition = FormStartPosition.CenterScreen, ClientSize = new Size(420, 76), Font = new Font("Segoe UI", 9.5f)
+            };
+            var label = new Label { AutoSize = false, Text = "Installing " + (Current() ?? "the update") + "...", Bounds = new Rectangle(14, 10, 392, 22) };
+            var bar = new ProgressBar { Style = ProgressBarStyle.Marquee, Bounds = new Rectangle(14, 40, 392, 20) };
+            form.Controls.AddRange(new Control[] { label, bar });
+            form.Shown += delegate
+            {
+                new Thread(() =>
+                {
+                    try
+                    {
+                        if (string.Equals(root, package, StringComparison.OrdinalIgnoreCase)) throw new InvalidOperationException("the update cannot install over itself");
+                        if (!File.Exists(Path.Combine(root, "PlayroomNative.exe"))) throw new InvalidOperationException("no PlayroomNative in " + root);
+                        try { using (var launcher = Process.GetProcessById(launcherId)) launcher.WaitForExit(120000); }
+                        catch (ArgumentException) { }   // already closed
+                        CopyPackage(package, root, true);
+                    }
+                    catch (Exception error) { failure = error.Message; }
+                    form.BeginInvoke((MethodInvoker)delegate { form.Close(); });
+                }) { IsBackground = true }.Start();
+            };
+            Application.EnableVisualStyles();
+            Application.Run(form);
+            if (failure != null)
+            {
+                MessageBox.Show("The update could not be installed: " + failure, "PlayroomNative", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return 1;
+            }
+            Process.Start(new ProcessStartInfo(Path.Combine(root, "PlayroomNative.exe"), "--updated") { UseShellExecute = false, WorkingDirectory = root });
+            return 0;
+        }
+
+        static void CopyPackage(string source, string target, bool top)
+        {
+            Directory.CreateDirectory(target);
+            foreach (var file in Directory.GetFiles(source))
+            {
+                var name = Path.GetFileName(file);
+                if (top && name.Equals("PlayroomNative.settings.json", StringComparison.OrdinalIgnoreCase)) continue;
+                var destination = Path.Combine(target, name);
+                for (int attempt = 1; ; ++attempt)
+                {
+                    try { File.Copy(file, destination, true); break; }
+                    catch (IOException)
+                    {
+                        if (attempt >= 5) throw;
+                        Thread.Sleep(1000);   // a file still held open for a moment
+                    }
+                }
+            }
+            foreach (var directory in Directory.GetDirectories(source))
+            {
+                var name = Path.GetFileName(directory);
+                if ((top && name.Equals("Output", StringComparison.OrdinalIgnoreCase)) ||
+                    name.Equals("_sd_mem", StringComparison.OrdinalIgnoreCase) || name.Equals("_trophy", StringComparison.OrdinalIgnoreCase)) continue;
+                CopyPackage(directory, Path.Combine(target, name), false);
+            }
         }
     }
 }

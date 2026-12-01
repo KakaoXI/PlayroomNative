@@ -392,6 +392,12 @@ namespace PlayroomNative
                 else if (arg == "--page" && index + 1 < args.Length) page = args[++index].ToLowerInvariant();
                 else if (arg == "--toast-test" && index + 1 < args.Length) toastTest = args[++index];
                 else if (arg == "--updated") updated = true;
+                else if (arg == "--install-update" && index + 2 < args.Length)
+                {
+                    int launcherId;
+                    if (!int.TryParse(args[index + 2], NumberStyles.None, CultureInfo.InvariantCulture, out launcherId)) return 2;
+                    return Updater.InstallInto(args[index + 1], launcherId);
+                }
                 else if (arg == "--report" && index + 1 < args.Length) reportFolder = Path.GetFullPath(args[++index]);
                 else if (arg == "--settings" && index + 1 < args.Length) settingsPath = Path.GetFullPath(args[++index]);
                 else if (arg == "--help" || arg == "/?") { Console.WriteLine("PlayroomNative.exe [--play | --prepare] [--game <dump folder>] [--settings <file>]"); return 0; }
