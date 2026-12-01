@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.3.2-preview — 2026-12-01
+
+- **Trigger strength "Off" from RecompLauncher works**: slider values stored with decimals (`0.0`) were not read, so the game used full strength. All sliders read decimals now.
+- **Updates from the launcher** (`Updater.cs`): About → Updates and a sidebar button; downloads the release package, checks GitHub's SHA-256, installs it over the folder without touching Output (saves, trophies, converted game) or the settings, restarts and refreshes the game. Hidden with RecompLauncher, which updates the game itself.
+- The log notes when the game turns the motion sensor on and off (`[pad] port N motion sensor on/off`), for an automatic tilt later.
+- AnyKyty stays at `334040173f`: the 2026-12-01 upstream (`0f365fc`) measured slower in Astro's Playroom (73% of the time at 58-60 fps against 90%).
+
 ## v0.3.1-preview — 2026-12-01
 
 - **Trophies**: a Trophies page in the launcher (icons, names, dates, progress) and a PS5-style trophy notice over the game in every launcher language (`Toast.cs`, `0013-trophy-notice.patch`); `_trophy` is kept by RecompLauncher updates; a record with CRLF line ends no longer stops the game.

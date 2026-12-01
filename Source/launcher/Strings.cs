@@ -285,6 +285,28 @@ namespace PlayroomNative
             { "t.B", new[] { "Bronze", "Bronzo", "Бронза", "Bronze", "Bronce" } },
             { "home.trophies", new[] { "Trophies: {0} of {1}", "Trofei: {0} su {1}", "Трофеи: {0} из {1}", "Trophées : {0} sur {1}", "Trofeos: {0} de {1}" } },
 
+            // Updates
+            { "upd.title", new[] { "Updates", "Aggiornamenti", "Обновления", "Mises à jour", "Actualizaciones" } },
+            { "upd.check", new[] { "Check for updates", "Controlla aggiornamenti", "Проверить обновления", "Rechercher des mises à jour", "Buscar actualizaciones" } },
+            { "upd.checking", new[] { "Checking...", "Controllo...", "Проверка...", "Recherche...", "Comprobando..." } },
+            { "upd.latest", new[] { "You have the latest version ({0}).", "Hai l'ultima versione ({0}).", "У вас последняя версия ({0}).", "Vous avez la dernière version ({0}).", "Tienes la última versión ({0})." } },
+            { "upd.available", new[] { "Version {0} is available.", "È disponibile la versione {0}.", "Доступна версия {0}.", "La version {0} est disponible.", "La versión {0} está disponible." } },
+            { "upd.install", new[] { "Download and install {0}", "Scarica e installa {0}", "Скачать и установить {0}", "Télécharger et installer {0}", "Descargar e instalar {0}" } },
+            { "upd.button", new[] { "⬇  Update to {0}", "⬇  Aggiorna a {0}", "⬇  Обновить до {0}", "⬇  Mettre à jour en {0}", "⬇  Actualizar a {0}" } },
+            { "upd.confirm", new[] {
+                "Download PlayroomNative {0} ({1} MB) and install it? The launcher closes and opens again; your saves, trophies and settings are kept.",
+                "Scaricare e installare PlayroomNative {0} ({1} MB)? Il launcher si chiude e si riapre; salvataggi, trofei e impostazioni restano.",
+                "Скачать и установить PlayroomNative {0} ({1} МБ)? Лаунчер закроется и откроется снова; сохранения, трофеи и настройки останутся.",
+                "Télécharger et installer PlayroomNative {0} ({1} Mo) ? Le lanceur se ferme puis se rouvre ; sauvegardes, trophées et réglages sont conservés.",
+                "¿Descargar e instalar PlayroomNative {0} ({1} MB)? El lanzador se cierra y se vuelve a abrir; tus partidas, trofeos y ajustes se conservan." } },
+            { "upd.downloading", new[] { "Downloading... {0}%", "Download in corso... {0}%", "Загрузка... {0}%", "Téléchargement... {0} %", "Descargando... {0}%" } },
+            { "upd.failed", new[] { "The update did not work: {0}", "L'aggiornamento non è riuscito: {0}", "Обновление не удалось: {0}", "La mise à jour a échoué : {0}", "La actualización falló: {0}" } },
+            { "upd.source", new[] { "This is a source build: update it with git.", "Questa è una build dai sorgenti: aggiornala con git.", "Это сборка из исходников: обновляйте её через git.", "Ceci est une version compilée depuis les sources : mettez-la à jour avec git.", "Esta es una compilación desde el código: actualízala con git." } },
+            { "upd.recomp", new[] { "RecompLauncher keeps this game up to date.", "RecompLauncher tiene aggiornato questo gioco.", "RecompLauncher обновляет эту игру сам.", "RecompLauncher tient ce jeu à jour.", "RecompLauncher mantiene este juego actualizado." } },
+            { "upd.done", new[] { "PlayroomNative was updated to {0}. The game is refreshed now (under a minute).", "PlayroomNative è stato aggiornato a {0}. Ora il gioco viene aggiornato (meno di un minuto).", "PlayroomNative обновлён до {0}. Сейчас игра обновится (меньше минуты).", "PlayroomNative a été mis à jour en {0}. Le jeu est maintenant actualisé (moins d'une minute).", "PlayroomNative se actualizó a {0}. Ahora se actualiza el juego (menos de un minuto)." } },
+            { "upd.running", new[] { "Close the game before updating.", "Chiudi il gioco prima di aggiornare.", "Закройте игру перед обновлением.", "Fermez le jeu avant la mise à jour.", "Cierra el juego antes de actualizar." } },
+            { "upd.auto", new[] { "Look for updates when the launcher starts", "Cerca aggiornamenti all'avvio del launcher", "Искать обновления при запуске лаунчера", "Rechercher les mises à jour au démarrage du lanceur", "Buscar actualizaciones al abrir el lanzador" } },
+
             // About
             { "about.title", new[] { "About PlayroomNative", "Informazioni su PlayroomNative", "О PlayroomNative", "À propos de PlayroomNative", "Acerca de PlayroomNative" } },
             { "about.version", new[] { "Version {0}", "Versione {0}", "Версия {0}", "Version {0}", "Versión {0}" } },

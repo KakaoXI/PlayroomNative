@@ -87,7 +87,12 @@ namespace PlayroomNative
             new[] { "Mouse X1", "key.x1" }, new[] { "Mouse X2", "key.x2" }, new[] { "off", "key.off" } };
         static readonly string[][] Overlays = { new[] { "0", "a.overlay.off" }, new[] { "1", "a.overlay.fps" }, new[] { "2", "a.overlay.full" } };
 
-        public MainWindow(Settings settings, string startPage)
+        // Updates (Updater.cs): the latest release when it is newer than this package.
+        ReleaseInfo latestRelease;
+        Button updateButton, updateAction, updateCheck;
+        Label updateStatus;
+
+        public MainWindow(Settings settings, string startPage, bool updated)
         {
             this.settings = settings;
             L.Use(settings["uiLanguage"]);
@@ -114,6 +119,13 @@ namespace PlayroomNative
             };
             Shown += delegate
             {
+                if (updated)
+                {
+                    // Started by the updater: the new runtime converts the game again (the dump is only read).
+                    MessageBox.Show(this, L.F("upd.done", Updater.Current() ?? ""), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                    if (Game.Converted && NativePrepare.Available && Game.CheckDump(settings["dumpDir"]) == null) ConvertHere();
+                }
+                else if (settings["checkUpdates"] != "0" && Updater.Available) CheckForUpdates();
                 if (settings["launcherFullscreen"] == "1" || System.Environment.GetEnvironmentVariable("RECOMPLAUNCHER_MODE") == "bigpicture") SetFullscreen(true);
             };
             FormClosing += delegate { Collect(); SaveSettings(false); };
@@ -311,6 +323,10 @@ namespace PlayroomNative
             fullscreenButton.Text = (fullscreen ? "⤡  " + L.S("ui.windowed") : "⤢  " + L.S("ui.fullscreen")) + "   (F11)";
             fullscreenButton.Click += delegate { SetFullscreen(!fullscreen); };
             sidebar.Controls.Add(fullscreenButton);
+            updateButton = FlatButton(latestRelease != null ? L.F("upd.button", latestRelease.Tag) : "", Accent);
+            updateButton.Visible = latestRelease != null;
+            updateButton.Click += delegate { InstallUpdate(); };
+            sidebar.Controls.Add(updateButton);
         }
 
         void BuildHome()
@@ -661,6 +677,31 @@ namespace PlayroomNative
             };
             add(L.F("about.version", Version()), new Font("Segoe UI Semibold", 11f), Color.White);
             add(L.S("about.text"), Font, Muted);
+            add(L.S("upd.title"), new Font("Segoe UI Semibold", 11f), Color.White);
+            updateStatus = new Label { AutoSize = true, MaximumSize = new Size(660, 0), BackColor = Color.Transparent, ForeColor = Muted, Location = new Point(28, y) };
+            updateStatus.Text = !Updater.Available
+                ? (Updater.ManagedByRecompLauncher ? L.S("upd.recomp") : L.S("upd.source"))
+                : latestRelease != null ? L.F("upd.available", latestRelease.Tag) : L.F("upd.latest", Updater.Current());
+            page.Controls.Add(updateStatus);
+            y += 28;
+            if (Updater.Available)
+            {
+                updateCheck = FlatButton(L.S("upd.check"), FieldBack);
+                updateCheck.SetBounds(28, y, 220, 32);
+                updateCheck.Click += delegate { CheckForUpdates(); };
+                page.Controls.Add(updateCheck);
+                updateAction = FlatButton(latestRelease != null ? L.F("upd.install", latestRelease.Tag) : "", Accent);
+                updateAction.SetBounds(258, y, 280, 32);
+                updateAction.Visible = latestRelease != null;
+                updateAction.Click += delegate { InstallUpdate(); };
+                page.Controls.Add(updateAction);
+                y += 40;
+                var auto = Check("upd.auto", settings["checkUpdates"] != "0");
+                auto.SetBounds(26, y, 600, 24);
+                auto.CheckedChanged += delegate { settings["checkUpdates"] = auto.Checked ? "1" : "0"; };
+                page.Controls.Add(auto);
+                y += 34;
+            }
             add(L.S("about.credits"), new Font("Segoe UI Semibold", 11f), Color.White);
             add(L.S("about.creditList"), Font, Muted);
             add(L.S("about.links"), new Font("Segoe UI Semibold", 11f), Color.White);
@@ -689,6 +730,7 @@ namespace PlayroomNative
             if (languageLabel != null) languageLabel.Location = new Point(22, size.Height - 112);
             uiLanguage.SetBounds(20, size.Height - 88, SidebarWidth - 40, 26);
             fullscreenButton.SetBounds(20, size.Height - 52, SidebarWidth - 40, 34);
+            updateButton.SetBounds(20, size.Height - 166, SidebarWidth - 40, 38);
 
             int left = SidebarWidth + 32, top = 28;
             int width = Math.Min(size.Width - left - 32, 900);
@@ -896,6 +938,83 @@ namespace PlayroomNative
             if (value == 66) return L.F("pct.ps5", value);
             if (value == 100) return L.F("pct.strong", value);
             return value + "%";
+        }
+
+        void CheckForUpdates()
+        {
+            if (!Updater.Available) return;
+            if (updateStatus != null && !updateStatus.IsDisposed) updateStatus.Text = L.S("upd.checking");
+            new Thread(() =>
+            {
+                ReleaseInfo release = null;
+                string error = null;
+                try { release = Updater.Latest(); }
+                catch (Exception failure) { error = failure.Message; }
+                if (IsDisposed) return;
+                try { BeginInvoke((MethodInvoker)delegate { ShowUpdateState(release, error); }); }
+                catch (InvalidOperationException) { }
+            }) { IsBackground = true }.Start();
+        }
+
+        void ShowUpdateState(ReleaseInfo release, string error)
+        {
+            var current = Updater.Current();
+            bool newer = error == null && release != null && release.ZipUrl.Length != 0 && Updater.Newer(release.Tag, current);
+            latestRelease = newer ? release : null;
+            if (updateStatus != null && !updateStatus.IsDisposed)
+                updateStatus.Text = error != null ? L.F("upd.failed", error) : newer ? L.F("upd.available", release.Tag) : L.F("upd.latest", current);
+            if (updateAction != null && !updateAction.IsDisposed)
+            {
+                updateAction.Visible = newer;
+                if (newer) updateAction.Text = L.F("upd.install", release.Tag);
+            }
+            updateButton.Visible = newer;
+            if (newer) updateButton.Text = L.F("upd.button", release.Tag);
+        }
+
+        void InstallUpdate()
+        {
+            var release = latestRelease;
+            if (release == null) return;
+            if (running || Process.GetProcesses().Any(p => { try { return p.ProcessName.StartsWith("AstroPlayroom", StringComparison.OrdinalIgnoreCase); } catch (Exception) { return false; } finally { p.Dispose(); } }))
+            {
+                MessageBox.Show(this, L.S("upd.running"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
+                return;
+            }
+            var megabytes = Math.Max(1, release.Size / (1024 * 1024));
+            if (MessageBox.Show(this, L.F("upd.confirm", release.Tag, megabytes), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+            var dialog = new Form { Text = L.F("upd.install", release.Tag), FormBorderStyle = FormBorderStyle.FixedDialog, ControlBox = false,
+                StartPosition = FormStartPosition.CenterParent, ClientSize = new Size(460, 90), Font = new Font("Segoe UI", 9.5f), BackColor = CardBack, ForeColor = Color.White };
+            var bar = new ProgressBar { Maximum = 100 };
+            bar.SetBounds(14, 14, 432, 22);
+            var line = new Label { AutoSize = false, Text = L.F("upd.downloading", 0), ForeColor = Color.White, BackColor = Color.Transparent };
+            line.SetBounds(14, 48, 432, 30);
+            dialog.Controls.AddRange(new Control[] { bar, line });
+            string failure = null;
+            dialog.Shown += delegate
+            {
+                new Thread(() =>
+                {
+                    try
+                    {
+                        var zip = Updater.Download(release, percent => dialog.BeginInvoke((MethodInvoker)delegate
+                        {
+                            bar.Value = Math.Max(0, Math.Min(100, percent));
+                            line.Text = L.F("upd.downloading", percent);
+                        }));
+                        Updater.Install(zip);
+                    }
+                    catch (Exception error) { failure = error.Message; }
+                    dialog.BeginInvoke((MethodInvoker)delegate { dialog.Close(); });
+                }) { IsBackground = true }.Start();
+            };
+            dialog.ShowDialog(this);
+            if (failure != null)
+            {
+                MessageBox.Show(this, L.F("upd.failed", failure), Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+            Close();   // the installer waits for this window to close, then opens the new launcher
         }
 
         static string Version()

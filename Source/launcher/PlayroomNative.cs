@@ -66,7 +66,8 @@ namespace PlayroomNative
             new[] { "trophyNotice", "1" },           // 0 hides the in-game "Trophy unlocked" notice -> ANYPS5_TROPHY_NOTICE          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
             new[] { "record", "0" },
             new[] { "uiLanguage", "auto" },          // launcher language: auto | en | it | ru | fr | es
-            new[] { "launcherFullscreen", "0" },     // 1: the launcher window opens full screen (F11 switches)                 // 1: frame telemetry and session log in Logs\measure_<time>
+            new[] { "launcherFullscreen", "0" },
+            new[] { "checkUpdates", "1" },           // 1: the launcher looks for a newer release when it starts (Updater.cs)     // 1: the launcher window opens full screen (F11 switches)                 // 1: frame telemetry and session log in Logs\measure_<time>
         };
 
         public readonly Dictionary<string, string> Values = new Dictionary<string, string>();
@@ -257,16 +258,17 @@ namespace PlayroomNative
             // A microphone that is not plugged in now would leave the game without one: use the Windows default then.
             var microphone = settings["microphone"].Trim();
             if (microphone.Length > 0 && Microphones.Names().Contains(microphone)) env["ANYPS5_AUDIO_IN_DEVICE"] = microphone;
+            // Slider values may be stored as decimals ("0.0", "66.0") by RecompLauncher: read them as numbers and round.
             int rumble;
-            if (int.TryParse(settings["rumble"], out rumble) && rumble >= 0 && rumble < 100) env["ANYPS5_RUMBLE"] = rumble.ToString();
+            if (Whole(settings["rumble"], out rumble) && rumble >= 0 && rumble < 100) env["ANYPS5_RUMBLE"] = rumble.ToString(CultureInfo.InvariantCulture);
             int padHaptics;
-            if (int.TryParse(settings["padHaptics"], out padHaptics))
+            if (Whole(settings["padHaptics"], out padHaptics))
                 env["ANYPS5_HAPTICS_RUMBLE"] = Math.Max(0, Math.Min(100, padHaptics)).ToString(CultureInfo.InvariantCulture);
             int triggerStrength;
-            if (int.TryParse(settings["triggerStrength"].Trim().TrimEnd('%'), out triggerStrength))
+            if (Whole(settings["triggerStrength"], out triggerStrength))
                 env["ANYPS5_TRIGGER_STRENGTH"] = Math.Max(0, Math.Min(100, triggerStrength)).ToString(CultureInfo.InvariantCulture);
             int tiltDegrees;
-            if (int.TryParse(settings["tiltDegrees"], out tiltDegrees) && tiltDegrees != 45)
+            if (Whole(settings["tiltDegrees"], out tiltDegrees) && tiltDegrees != 45)
                 env["ANYPS5_TILT_MAX_DEGREES"] = Math.Max(10, Math.Min(90, tiltDegrees)).ToString(CultureInfo.InvariantCulture);
             if (settings["padAutoAssign"] == "0") env["ANYPS5_PAD_AUTO_ASSIGN"] = "0";
             if (settings["nativeRt"] == "0" || GraphicsCards.SoftwareRayTracing(settings["gpu"])) env["KYTY_NATIVE_RT"] = "0";
@@ -326,6 +328,17 @@ namespace PlayroomNative
             return Process.Start(info);
         }
 
+        // "66", "66.0", "66,0" or "66%" -> 66.
+        static bool Whole(string text, out int value)
+        {
+            value = 0;
+            double number;
+            var cleaned = (text ?? "").Trim().TrimEnd('%').Trim().Replace(',', '.');
+            if (!double.TryParse(cleaned, NumberStyles.Float, CultureInfo.InvariantCulture, out number) || double.IsNaN(number) || double.IsInfinity(number)) return false;
+            value = (int)Math.Round(Math.Max(int.MinValue, Math.Min(int.MaxValue, number)));
+            return true;
+        }
+
         public static string ExitMessage(int code)
         {
             switch (unchecked((uint)code))
@@ -348,6 +361,7 @@ namespace PlayroomNative
             Game.Root = AppDomain.CurrentDomain.BaseDirectory.TrimEnd('\\');
             string settingsPath = Path.Combine(Game.Root, "PlayroomNative.settings.json");
             string game = null, page = "home", toastTest = null;
+            bool updated = false;
             bool play = false, prepare = false, printEnv = false;
             for (int index = 0; index < args.Length; ++index)
             {
@@ -368,6 +382,7 @@ namespace PlayroomNative
                 else if (arg == "--game" && index + 1 < args.Length) game = args[++index];
                 else if (arg == "--page" && index + 1 < args.Length) page = args[++index].ToLowerInvariant();
                 else if (arg == "--toast-test" && index + 1 < args.Length) toastTest = args[++index];
+                else if (arg == "--updated") updated = true;
                 else if (arg == "--settings" && index + 1 < args.Length) settingsPath = Path.GetFullPath(args[++index]);
                 else if (arg == "--help" || arg == "/?") { Console.WriteLine("PlayroomNative.exe [--play | --prepare] [--game <dump folder>] [--settings <file>]"); return 0; }
                 else { Console.Error.WriteLine("Unknown argument: " + args[index]); return 2; }
@@ -438,7 +453,7 @@ namespace PlayroomNative
             }
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            Application.Run(new MainWindow(settings, page));
+            Application.Run(new MainWindow(settings, page, updated));
             return 0;
         }
 

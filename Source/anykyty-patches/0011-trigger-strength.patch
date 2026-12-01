@@ -26,7 +26,7 @@ index 6c434b2..fc46c25 100644
              continue;
          }
 diff --git a/core/libs/prx/libScePad/src/PadState.cpp b/core/libs/prx/libScePad/src/PadState.cpp
-index 11d2a39..0b7e2fc 100644
+index 11d2a39..bc3facb 100644
 --- a/core/libs/prx/libScePad/src/PadState.cpp
 +++ b/core/libs/prx/libScePad/src/PadState.cpp
 @@ -155,6 +155,39 @@ namespace {
@@ -110,7 +110,17 @@ index 11d2a39..0b7e2fc 100644
      std::lock_guard lock(stateMutex);
      auto& output = slots[port].output;
      output.trigger[trigger] = req;
-@@ -712,6 +770,24 @@ extern "C" void PadPublishInputForPort_nid_postfix(int port, const PadInputState
+@@ -664,6 +722,9 @@ void Pad::SetMotionEnabled(int port, bool enabled) {
+     if (output.motionEnabled == enabled) return;
+     output.motionEnabled = enabled;
+     ++output.sequence;
++    // Changed by PlayroomNative (2026-12-01): when the title starts and stops reading the motion sensor, for an
++    // automatic tilt on pads without one.
++    std::fprintf(stderr, "[pad] port %d motion sensor %s by the game\n", port, enabled ? "on" : "off");
+ }
+ 
+ void Pad::SetMotionEnabled(bool enabled) {
+@@ -712,6 +773,24 @@ extern "C" void PadPublishInputForPort_nid_postfix(int port, const PadInputState
              if (pressed & 0x200u) slot.pressedAnalogR2 = input.analogButtonsR2;
          }
      }
@@ -135,7 +145,7 @@ index 11d2a39..0b7e2fc 100644
      slot.state = input;
      if (slot.queue.size() == kQueueCapacity) slot.queue.pop_front();
      slot.queue.push_back({input, slot.timestamp});
-@@ -778,7 +854,21 @@ extern "C" void PadGetTriggerEffectState_nid_postfix(int port, std::int32_t* sta
+@@ -778,7 +857,21 @@ extern "C" void PadGetTriggerEffectState_nid_postfix(int port, std::int32_t* sta
      if (states == nullptr || port < 0 || port >= PAD_MAX_CONTROLLERS) return;
      std::lock_guard lock(stateMutex);
      auto& slot = slots[port];
@@ -158,7 +168,7 @@ index 11d2a39..0b7e2fc 100644
          // Changed by PlayroomNative (2026-11-30): without a DualSense trigger report (DualShock 4, Xbox and other pads,
          // keyboard) the state used to stay 0, so a title that waits for a weapon trigger to fire (Astro's Playroom's
          // minigun on R2) never fired. Work it out from the trigger's travel and the effect the title set instead.
-@@ -811,10 +901,27 @@ extern "C" void PadGetTriggerEffectState_nid_postfix(int port, std::int32_t* sta
+@@ -811,10 +904,27 @@ extern "C" void PadGetTriggerEffectState_nid_postfix(int port, std::int32_t* sta
                  default: states[trigger] = 0; break;
              }
          }
