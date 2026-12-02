@@ -45,6 +45,7 @@ namespace PlayroomNative
             new[] { "upscale", "off" },              // off | fsr | cmaa2 | rcas     -> ANYPS5_UPSCALE
             new[] { "hdr", "0" },                    // 0 | 1                        -> KYTY_HDR
             new[] { "stretch", "0" },                // 0 | 1                        -> KYTY_STRETCH
+            new[] { "aspect", "16:9" },              // 16:9 | 16:10 | 21:9 | 21:10 -> game patch, KYTY_STRETCH, PLAYROOM_HUD_ASPECT
             new[] { "memoryMode", "performance" },   // auto | performance | saving  -> KYTY_DIRECT_MEMORY_PAGES=demand when saving (auto: 16 GB PCs)
             new[] { "pipelines", "default" },        // default | 0 | 1 | 2          -> KYTY_ASYNC_PIPELINES
             new[] { "gpu", "" },                     // part of a GPU name, empty = automatic -> ANYPS5_GPU
@@ -108,6 +109,34 @@ namespace PlayroomNative
         {
             // DLSS only on an NVIDIA RTX card: elsewhere its lower scene size would stay without the upscaler.
             get { return string.Equals(this["upscaleType"].Trim(), "dlss", StringComparison.OrdinalIgnoreCase) && GraphicsCards.DlssCapable(this["gpu"]) ? "dlss" : "original"; }
+        }
+
+        // The display aspect ratio the game is widened (or, at 16:10, heightened) to; the HUD stays a centered 16:9.
+        public string Aspect
+        {
+            get
+            {
+                var aspect = this["aspect"].Trim().Replace('x', ':').Replace('/', ':');
+                return aspect == "16:10" || aspect == "21:9" || aspect == "21:10" ? aspect : "16:9";
+            }
+        }
+
+        // Name of the game patch file Source\patches\PPSA01325-aspect-<key>.toml, or null at 16:9 (no patch).
+        public string AspectKey { get { return Aspect == "16:9" ? null : Aspect.Replace(':', 'x'); } }
+
+        // The camera aspect of that patch, for PLAYROOM_HUD_ASPECT (the runtime centers the HUD to 16:9 from it).
+        public string AspectValue
+        {
+            get
+            {
+                switch (Aspect)
+                {
+                    case "16:10": return "1.6";
+                    case "21:9": return "2.3703704";
+                    case "21:10": return "2.1";
+                    default: return null;
+                }
+            }
         }
 
         public string DlssMode
@@ -244,7 +273,9 @@ namespace PlayroomNative
             var upscale = settings["upscale"].Trim().ToLowerInvariant();
             if (upscale == "fsr" || upscale == "cmaa2" || upscale == "rcas") env["ANYPS5_UPSCALE"] = upscale;
             if (settings["hdr"] == "1") env["KYTY_HDR"] = "1";
-            if (settings["stretch"] == "1") env["KYTY_STRETCH"] = "1";
+            // A widened game is a 16:9 picture that the window stretches to the display's shape.
+            if (settings["stretch"] == "1" || settings.AspectKey != null) env["KYTY_STRETCH"] = "1";
+            if (settings.AspectValue != null) env["PLAYROOM_HUD_ASPECT"] = settings.AspectValue;
             // Saving: the game's memory is mapped when it is first used instead of up front (up to ~6 GB less at the
             // start, a few more small hitches the first time an area is used). "auto" saves on PCs with 16 GB or less.
             if (HostMemory.Saving(settings["memoryMode"])) env["KYTY_DIRECT_MEMORY_PAGES"] = "demand";

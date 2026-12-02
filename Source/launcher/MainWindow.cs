@@ -59,7 +59,7 @@ namespace PlayroomNative
         int tipIndex, tipSlideStep;
         const int TipCount = 15;
         Button play, convert, savesButton, logsButton, folderButton, zarButton, fullscreenButton;
-        ComboBox resolution, window, fps, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
+        ComboBox resolution, aspect, window, fps, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
             touchKey, uiLanguage, memoryMode;
         CheckBox hdr, stretch, touchpad, record, compileNotice, trophyNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt;
         NumericUpDown sensitivity, gyroScale, tiltDegrees;
@@ -68,6 +68,8 @@ namespace PlayroomNative
         static readonly string[][] Resolutions = {
             new[] { "auto", "res.auto" }, new[] { "1920x1080", "1920 x 1080" }, new[] { "2560x1440", "2560 x 1440" },
             new[] { "3840x2160", "3840 x 2160 (4K)" } };
+        static readonly string[][] Aspects = {
+            new[] { "16:9", "16:9" }, new[] { "16:10", "16:10" }, new[] { "21:9", "21:9" }, new[] { "21:10", "21:10" } };
         static readonly string[][] Windows = { new[] { "windowed", "win.windowed" }, new[] { "fullscreen", "win.fullscreen" }, new[] { "borderless", "win.borderless" } };
         static readonly string[][] FpsLimits = { new[] { "0", "fps.none" }, new[] { "60", "60 FPS" }, new[] { "30", "fps.30" } };
         static readonly string[][] PresentModes = { new[] { "Mailbox", "vsync.off" }, new[] { "Fifo", "vsync.on" }, new[] { "Immediate", "vsync.tear" } };
@@ -428,6 +430,8 @@ namespace PlayroomNative
             int y = 70;
             resolution = Choice(Resolutions, "resolution", true);
             Row(page, ref y, "g.resolution", resolution, 300, "g.resolution.d");
+            aspect = Choice(Aspects, "aspect", false);
+            Row(page, ref y, "g.aspect", aspect, 300, "g.aspect.d");
             window = Choice(Windows, "window", false);
             Row(page, ref y, "g.window", window, 300, "g.window.d");
             fps = Choice(FpsLimits, "fpsLimit", false);
@@ -1054,6 +1058,7 @@ namespace PlayroomNative
             if (dumpBox == null) return;
             settings["dumpDir"] = dumpBox.Text.Trim();
             settings["resolution"] = ChoiceValue(resolution);
+            settings["aspect"] = ChoiceValue(aspect);
             settings["window"] = ChoiceValue(window);
             settings["fpsLimit"] = ChoiceValue(fps);
             settings["presentMode"] = ChoiceValue(present);

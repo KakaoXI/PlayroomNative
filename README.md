@@ -116,7 +116,7 @@ settings live in `PlayroomNative.settings.json` beside it, a JSON file you can a
 | Section | Settings |
 |---|---|
 | Play | **Play**, dump folder or `.zar`, Convert / Update, Saves, Logs, your graphics card and what it can do (DLSS, GTX mode), Xbox controller tips |
-| Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), window / fullscreen / borderless, frame-rate limit, VSync, upscale type (game TAA or DLSS on NVIDIA RTX), DLSS mode, output filter (FSR 1, CMAA2, sharpening), HDR, stretch, NVIDIA DLSS indicator switch |
+| Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), aspect ratio (16:9, 16:10, 21:9, 21:10), window / fullscreen / borderless, frame-rate limit, VSync, upscale type (game TAA or DLSS on NVIDIA RTX), DLSS mode, output filter (FSR 1, CMAA2, sharpening), HDR, stretch, NVIDIA DLSS indicator switch |
 | Controls | Xbox / other pads (Back + sticks for tilt and touchpad), player 1 = last used controller, adaptive trigger strength, vibration and Xbox pad haptics (sliders), tilt angle, microphone, mouse camera speed, touchpad swipe with the mouse (free cursor, or a held key), mouse tilt and its strength |
 | Advanced | game language, performance overlay, shader-compiling mode, GPU, hardware ray tracing (kept off on GTX cards), "Compiling shaders" notice, frame-time recording |
 | About | version, credits, links |
@@ -124,6 +124,8 @@ settings live in `PlayroomNative.settings.json` beside it, a JSON file you can a
 Command line and every option: [BUILD.md](BUILD.md#launcher-playroomnativeexe) (`--page <section>` opens a section).
 
 **Upscale type** defaults to **Game Original (TAA)**. Choose **DLSS** to select Quality, Balanced, Performance, or Ultra Performance. **Resolution** still controls the output size and **Output filter** retains the existing presentation filters.
+
+**Aspect ratio** (Graphics) widens the picture for 21:9 and 21:10 displays and gives 16:10 displays a taller view: the game's camera is told the new shape, the window is stretched to the display, and the HUD, the menus and the map stay a centered 16:9. Use a window or full screen of the same shape (for example 3440 x 1440 for 21:9, 1920 x 1200 for 16:10). The scene is still drawn into a 16:9 picture (3840 x 2160 or 1920 x 1080) that is stretched, so on a very wide display it is a little softer sideways than a native render; the HUD centering also covers DLSS's replayed HUD (not tested yet). The first Play with a new ratio prepares and caches a matching executable, like a DLSS mode. Full-screen 2D screens (the title screen) stay a centered 16:9 picture with its edge colors extended. See [PATCHES.md](PATCHES.md#aspect-ratio).
 
 DLSS requires an NVIDIA RTX GPU and NVIDIA's `nvngx_dlss.dll`, which is not open source and is not in the package. **RecompLauncher downloads it for you** from NVIDIA's GitHub (Extras step of the setup, signature checked). Without RecompLauncher, put the DLL from NVIDIA's [DLSS](https://github.com/NVIDIA/DLSS) or [Streamline](https://github.com/NVIDIA-RTX/Streamline/releases) release in `runtime\dlss` (the release DLL from `bind`: the one in `development` draws "DLSS SDK - DO NOT DISTRIBUTE" over the game, and the launcher warns about it) beside the launcher, or set `KYTY_DLSS_FOLDER` to its folder. **The game itself runs on any graphics card** that the Kyty core supports (AMD, Intel, older NVIDIA included): only DLSS needs an RTX card. On other cards the DLSS choice is greyed out, the launcher says so in bold, and the game's own antialiasing is used. **AMD FSR 2 and 3**, for every graphics card, are coming soon. The first Play in each DLSS mode prepares and caches a matching executable. All modes use the same save folder.
 
@@ -210,6 +212,7 @@ The AnyKyty source is used with the project patches in `Source/anykyty-patches/`
 | `0010-dualsense-speaker-hotplug.patch` | DualSense speaker audio over USB and Bluetooth, Windows controller reconnection, and automatic player-1 assignment (by miomjon, pull request #4). |
 | `0011-trigger-strength.patch` | `ANYPS5_TRIGGER_STRENGTH` (0-100 percent) scales the adaptive trigger effects the game sets, like the PS5's Trigger Effect Intensity; 0 sends them as off and the trigger state then comes from the trigger travel. `ANYPS5_TRIGGER_LOG=1` logs each effect and trigger state. |
 | `0012-stick-touchpad-swipe.patch` | `ANYPS5_STICK_TOUCH=1`: on a controller without a touchpad, Back held with the left stick moves a finger from the middle of the touchpad towards its edge (a swipe); the left stick does not move Astro meanwhile. |
+| `0016-playroom-aspect-hud.patch` | `PLAYROOM_HUD_ASPECT=<camera aspect>` (set by the launcher's **Aspect ratio**): the final picture is composed with the HUD image blitted into its central 16:9 part, the rest filled from the HUD's own edge column or row, so the window's stretch turns it back into an undistorted centered 16:9 HUD; works on the stock path and on DLSS's replayed HUD. |
 
 The build also maps source paths to relative ones (`-ffile-prefix-map`) so the binaries carry no build-machine folder
 names.
