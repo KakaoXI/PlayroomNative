@@ -1,0 +1,19 @@
+diff --git a/core/libs/prx/libSceVideoOut/src/PadInput.cpp b/core/libs/prx/libSceVideoOut/src/PadInput.cpp
+index 6511e00..bf5d32e 100644
+--- a/core/libs/prx/libSceVideoOut/src/PadInput.cpp
++++ b/core/libs/prx/libSceVideoOut/src/PadInput.cpp
+@@ -690,6 +690,14 @@ PadInputState PadInput::sampleController(int slot) const {
+     const auto left = stick(SDL_CONTROLLER_AXIS_LEFTX, SDL_CONTROLLER_AXIS_LEFTY, keyboardMouse.Configuration().settings.leftStickDeadzonePercent);
+     const auto right = stick(SDL_CONTROLLER_AXIS_RIGHTX, SDL_CONTROLLER_AXIS_RIGHTY, keyboardMouse.Configuration().settings.rightStickDeadzonePercent);
+     result.sticks = {left[0], left[1], right[0], right[1]};
++    // Changed by PlayroomNative (2026-12-02): ANYPS5_INVERT_CAMERA_X=1 / ANYPS5_INVERT_CAMERA_Y=1 invert the right
++    // stick (the camera) horizontally / vertically, as the PS5's system setting does: the game has no option for it.
++    // Only what the game reads is flipped; the Back + right stick tilt below reads the stick as it is.
++    static const bool invertCameraX = std::getenv("ANYPS5_INVERT_CAMERA_X") != nullptr && std::string_view(std::getenv("ANYPS5_INVERT_CAMERA_X")) == "1";
++    static const bool invertCameraY = std::getenv("ANYPS5_INVERT_CAMERA_Y") != nullptr && std::string_view(std::getenv("ANYPS5_INVERT_CAMERA_Y")) == "1";
++    const auto flip = [](std::uint8_t value) { return static_cast<std::uint8_t>(std::min(255, 256 - static_cast<int>(value))); };   // 128 stays 128
++    if (invertCameraX) result.sticks[2] = flip(result.sticks[2]);
++    if (invertCameraY) result.sticks[3] = flip(result.sticks[3]);
+     switch (type) {
+         case SDL_CONTROLLER_TYPE_PS5: result.deviceKind = 1; break;
+         case SDL_CONTROLLER_TYPE_PS4: result.deviceKind = 2; break;

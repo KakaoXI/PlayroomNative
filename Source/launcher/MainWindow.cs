@@ -61,7 +61,7 @@ namespace PlayroomNative
         Button play, convert, savesButton, logsButton, folderButton, zarButton, fullscreenButton;
         ComboBox resolution, aspect, window, fps, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
             touchKey, uiLanguage, memoryMode;
-        CheckBox hdr, stretch, touchpad, record, compileNotice, trophyNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt;
+        CheckBox hdr, stretch, touchpad, record, compileNotice, trophyNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt, invertCameraX, invertCameraY;
         NumericUpDown sensitivity, gyroScale, tiltDegrees;
         TrackBar triggerSlider, rumbleSlider, padHapticsSlider;
 
@@ -468,6 +468,10 @@ namespace PlayroomNative
             int y = 70;
             stickGyro = Check("c.stick", settings["stickGyro"] != "0");
             CheckRow(page, ref y, stickGyro, "c.stick.d");
+            invertCameraY = Check("c.invertY", settings["invertCameraY"] == "1");
+            CheckRow(page, ref y, invertCameraY, null);
+            invertCameraX = Check("c.invertX", settings["invertCameraX"] == "1");
+            CheckRow(page, ref y, invertCameraX, "c.invert.d");
             padAutoAssign = Check("c.autoAssign", settings["padAutoAssign"] != "0");
             CheckRow(page, ref y, padAutoAssign, "c.autoAssign.d");
             triggerSlider = new TrackBar();
@@ -981,6 +985,8 @@ namespace PlayroomNative
             settings["triggerStrength"] = triggerSlider.Value.ToString(CultureInfo.InvariantCulture);
             settings["tiltDegrees"] = ((int)tiltDegrees.Value).ToString(CultureInfo.InvariantCulture);
             settings["padAutoAssign"] = padAutoAssign.Checked ? "1" : "0";
+            settings["invertCameraX"] = invertCameraX.Checked ? "1" : "0";
+            settings["invertCameraY"] = invertCameraY.Checked ? "1" : "0";
             settings["nativeRt"] = nativeRt.Checked ? "1" : "0";
             settings["language"] = ChoiceValue(language);
             settings["overlay"] = ChoiceValue(overlay);

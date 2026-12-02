@@ -1,6 +1,10 @@
 # Changelog
 
-## v0.3.4-preview — 2026-12-02
+## v0.3.5-preview — 2026-12-02
+
+v0.3.4-preview was not released: its changes come with this version.
+
+- **Invert camera** (Controls → Invert camera vertically / horizontally, right stick): like the PS5's system setting, which the game relies on instead of an option of its own. `0017-invert-camera.patch` flips only what the game reads (`ANYPS5_INVERT_CAMERA_X` / `_Y`); the Back + right stick tilt and the mouse camera are not affected.
 
 - **German** in the launcher (Deutsch: all pages, tips, trophies, updates), also chosen automatically when Windows is in German.
 - **Fewer antivirus false positives** (VirusTotal flagged the launcher with machine-learning heuristics, 12 engines on v0.3.3): the launcher has version information, a manifest (`asInvoker`) and an icon (`Tools/make_icon.ps1`); it has no network code (About → Updates opens the GitHub releases page; RecompLauncher users are updated by RecompLauncher) and downloads nothing (a development `nvngx_dlss.dll` is explained, with NVIDIA's page and the `runtime\dlss` folder opened); it starts the game without `cmd.exe` (`HostProcess.cs`, the log written by Windows) and makes the dump folder links itself instead of `cmd /c mklink /J`; it starts no PowerShell and no `reg.exe` as administrator (the DLSS indicator button explains how to turn it off); the trophy notice no longer scans the running processes or uses native window calls (a plain always-on-top window on the game's screen).

@@ -153,6 +153,28 @@
       "defaults": { "memoryMode": "performance" }
     },
     {
+      "id": "invertcameray",
+      "label": "Invert camera vertically",
+      "help": "Right stick camera up/down inverted, like the PS5's system setting (the game has no option for it).",
+      "group": "Controls",
+      "choices": [
+        { "label": "Off", "set": { "invertCameraY": "0" } },
+        { "label": "On", "set": { "invertCameraY": "1" } }
+      ],
+      "defaults": { "invertCameraY": "0" }
+    },
+    {
+      "id": "invertcamerax",
+      "label": "Invert camera horizontally",
+      "help": "Right stick camera left/right inverted, like the PS5's system setting.",
+      "group": "Controls",
+      "choices": [
+        { "label": "Off", "set": { "invertCameraX": "0" } },
+        { "label": "On", "set": { "invertCameraX": "1" } }
+      ],
+      "defaults": { "invertCameraX": "0" }
+    },
+    {
       "id": "mouse",
       "label": "Mouse camera speed",
       "help": "Press the middle mouse button (or F7) in game to capture the mouse as the camera.",

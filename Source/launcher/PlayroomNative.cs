@@ -60,7 +60,9 @@ namespace PlayroomNative
             new[] { "padHaptics", "0" },            // 0 .. 100 %, the DualSense's fine haptics on other pads' motors -> ANYPS5_HAPTICS_RUMBLE
             new[] { "triggerStrength", "66" },       // 0 .. 100 % adaptive trigger effects (PS5 default: Medium) -> ANYPS5_TRIGGER_STRENGTH
             new[] { "tiltDegrees", "45" },           // 10 .. 90, Back + right stick / mouse tilt at full deflection -> ANYPS5_TILT_MAX_DEGREES
-            new[] { "padAutoAssign", "1" },          // 1: the controller last connected or used is player 1 -> ANYPS5_PAD_AUTO_ASSIGN
+            new[] { "padAutoAssign", "1" },
+            new[] { "invertCameraX", "0" },          // 1: right stick camera inverted horizontally -> ANYPS5_INVERT_CAMERA_X
+            new[] { "invertCameraY", "0" },          // 1: right stick camera inverted vertically   -> ANYPS5_INVERT_CAMERA_Y          // 1: the controller last connected or used is player 1 -> ANYPS5_PAD_AUTO_ASSIGN
             new[] { "nativeRt", "1" },               // 0: ray tracing emulated in shaders, not on RT cores -> KYTY_NATIVE_RT
             new[] { "language", "auto" },            // auto | console language number -> ANYPS5_LANGUAGE
             new[] { "overlay", "0" },                // 0 | 1 | 2                    -> ANYPS5_OVERLAY
@@ -305,6 +307,8 @@ namespace PlayroomNative
             if (Whole(settings["tiltDegrees"], out tiltDegrees) && tiltDegrees != 45)
                 env["ANYPS5_TILT_MAX_DEGREES"] = Math.Max(10, Math.Min(90, tiltDegrees)).ToString(CultureInfo.InvariantCulture);
             if (settings["padAutoAssign"] == "0") env["ANYPS5_PAD_AUTO_ASSIGN"] = "0";
+            if (settings["invertCameraX"] == "1") env["ANYPS5_INVERT_CAMERA_X"] = "1";
+            if (settings["invertCameraY"] == "1") env["ANYPS5_INVERT_CAMERA_Y"] = "1";
             if (settings["nativeRt"] == "0" || GraphicsCards.SoftwareRayTracing(settings["gpu"])) env["KYTY_NATIVE_RT"] = "0";
             var language = settings["language"].Trim().ToLowerInvariant();
             int languageNumber;
