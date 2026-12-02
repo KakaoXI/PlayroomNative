@@ -20,6 +20,8 @@ namespace PlayroomNative
         readonly Timer timer = new Timer { Interval = 1000 };
         readonly Queue<TrophyEntry> waiting = new Queue<TrophyEntry>();
         HashSet<int> known;
+        // The game this launcher started: the notice goes on the screen its window is on.
+        public Process GameProcess;
         DateTime seen;
         TrophyBook book;
         TrophyToast shown;
@@ -74,25 +76,25 @@ namespace PlayroomNative
             var entry = waiting.Dequeue();
             Image icon = null;
             try { if (book != null) icon = book.LoadIcon(entry.Id); } catch (Exception) { }
-            shown = new TrophyToast(entry, icon, GameWindow());
+            shown = new TrophyToast(entry, icon, GameScreen());
             shown.FormClosed += delegate { shown = null; ShowNext(); };
             shown.Appear();
         }
 
-        // The game's own window (AstroPlayroom.exe or a DLSS copy of it), when it has one.
-        static IntPtr GameWindow()
+        // The screen of the game's window, or the screen under the mouse when there is none.
+        Rectangle GameScreen()
         {
-            foreach (var process in Process.GetProcesses())
+            try
             {
-                try
+                var game = GameProcess;
+                if (game != null && !game.HasExited)
                 {
-                    if (process.ProcessName.StartsWith("AstroPlayroom", StringComparison.OrdinalIgnoreCase) && process.MainWindowHandle != IntPtr.Zero)
-                        return process.MainWindowHandle;
+                    game.Refresh();
+                    if (game.MainWindowHandle != IntPtr.Zero) return Screen.FromHandle(game.MainWindowHandle).Bounds;
                 }
-                catch (Exception) { }
-                finally { process.Dispose(); }
             }
-            return IntPtr.Zero;
+            catch (Exception) { }
+            return Screen.FromPoint(Cursor.Position).Bounds;
         }
 
         public void Dispose()
@@ -105,30 +107,24 @@ namespace PlayroomNative
 
     sealed class TrophyToast : Form
     {
-        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out Rect rect);
-        [DllImport("user32.dll")] static extern bool IsIconic(IntPtr window);
-        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr window, IntPtr after, int x, int y, int width, int height, uint flags);
-        struct Rect { public int Left, Top, Right, Bottom; }
-
-        static readonly IntPtr TopMostWindow = new IntPtr(-1);
-        const uint NoSize = 0x1, NoMove = 0x2, NoActivate = 0x10, ShowWindowFlag = 0x40;
         static readonly TimeSpan In = TimeSpan.FromMilliseconds(260), Hold = TimeSpan.FromSeconds(5.5), Out = TimeSpan.FromMilliseconds(320);
 
         readonly TrophyEntry entry;
         readonly Image icon;
-        readonly IntPtr game;
+        readonly Rectangle area;
         readonly Timer animation = new Timer { Interval = 15 };
         readonly float scale;
         DateTime started;
         Point home;
 
-        public TrophyToast(TrophyEntry entry, Image icon, IntPtr game)
+        public TrophyToast(TrophyEntry entry, Image icon, Rectangle area)
         {
             this.entry = entry;
             this.icon = icon;
-            this.game = game;
+            this.area = area;
             FormBorderStyle = FormBorderStyle.None;
             ShowInTaskbar = false;
+            TopMost = true;
             StartPosition = FormStartPosition.Manual;
             AutoScaleMode = AutoScaleMode.None;
             BackColor = Color.FromArgb(24, 27, 38);
@@ -142,30 +138,13 @@ namespace PlayroomNative
 
         protected override bool ShowWithoutActivation { get { return true; } }
 
-        protected override CreateParams CreateParams
-        {
-            get
-            {
-                var parameters = base.CreateParams;
-                parameters.ExStyle |= 0x08000000 | 0x00000080 | 0x00000008;   // no activation, tool window, topmost
-                return parameters;
-            }
-        }
-
         public void Appear()
         {
-            // The top right corner of the game, or of the screen when its window is hidden or not found.
-            Rectangle area;
-            Rect rect;
-            if (game != IntPtr.Zero && !IsIconic(game) && GetWindowRect(game, out rect) && rect.Right - rect.Left > 200)
-                area = Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom);
-            else
-                area = Screen.FromPoint(Cursor.Position).Bounds;
+            // The top right corner of the game's screen.
             var margin = (int)(28 * scale);
             home = new Point(area.Right - Width - margin, area.Top + margin);
             Location = new Point(home.X + (int)(40 * scale), home.Y);
             Show();
-            SetWindowPos(Handle, TopMostWindow, 0, 0, 0, 0, NoSize | NoMove | NoActivate | ShowWindowFlag);
             started = DateTime.UtcNow;
             animation.Start();
         }

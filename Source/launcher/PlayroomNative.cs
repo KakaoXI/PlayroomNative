@@ -64,12 +64,11 @@ namespace PlayroomNative
             new[] { "nativeRt", "1" },               // 0: ray tracing emulated in shaders, not on RT cores -> KYTY_NATIVE_RT
             new[] { "language", "auto" },            // auto | console language number -> ANYPS5_LANGUAGE
             new[] { "overlay", "0" },                // 0 | 1 | 2                    -> ANYPS5_OVERLAY
-            new[] { "compileNotice", "1" },
-            new[] { "trophyNotice", "1" },           // 0 hides the in-game "Trophy unlocked" notice -> ANYPS5_TROPHY_NOTICE          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
-            new[] { "record", "0" },
-            new[] { "uiLanguage", "auto" },          // launcher language: auto | en | it | ru | fr | es
-            new[] { "launcherFullscreen", "0" },
-            new[] { "checkUpdates", "1" },           // 1: the launcher looks for a newer release when it starts (Updater.cs)     // 1: the launcher window opens full screen (F11 switches)                 // 1: frame telemetry and session log in Logs\measure_<time>
+            new[] { "compileNotice", "1" },          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
+            new[] { "trophyNotice", "1" },           // 0 hides the in-game "Trophy unlocked" notice -> ANYPS5_TROPHY_NOTICE
+            new[] { "record", "0" },                 // 1: frame times and memory in Logs\measure_<time> (report.txt)
+            new[] { "uiLanguage", "auto" },          // launcher language: auto | en | it | ru | fr | es | de
+            new[] { "launcherFullscreen", "0" },     // 1: the launcher window opens full screen (F11 switches)
         };
 
         public readonly Dictionary<string, string> Values = new Dictionary<string, string>();
@@ -345,7 +344,7 @@ namespace PlayroomNative
         // The recording folder of the last start (setting record=1), or null.
         public static string LastRecording;
 
-        // Starts the game through cmd.exe so its console output goes to Logs\anykyty_run.log and the game keeps
+        // Starts the game with its console output going to Logs\anykyty_run.log (HostProcess); the game keeps
         // running if the launcher window is closed.
         public static Process Start(Settings settings)
         {
@@ -360,12 +359,7 @@ namespace PlayroomNative
             if (telemetryDir != null) Directory.CreateDirectory(telemetryDir);
             LastRecording = telemetryDir;
             var log = System.IO.Path.Combine(telemetryDir ?? LogDir, telemetryDir != null ? "run.log" : "anykyty_run.log");
-            var info = new ProcessStartInfo("cmd.exe", "/d /s /c \"\"" + executable + "\" > \"" + log + "\" 2>&1\"");
-            info.WorkingDirectory = GameDir;
-            info.UseShellExecute = false;
-            info.CreateNoWindow = true;
-            foreach (var pair in env) info.EnvironmentVariables[pair.Key] = pair.Value;
-            return Process.Start(info);
+            return HostProcess.Start(executable, GameDir, env, log);
         }
 
         // "66", "66.0", "66,0" or "66%" -> 66.
@@ -423,12 +417,6 @@ namespace PlayroomNative
                 else if (arg == "--page" && index + 1 < args.Length) page = args[++index].ToLowerInvariant();
                 else if (arg == "--toast-test" && index + 1 < args.Length) toastTest = args[++index];
                 else if (arg == "--updated") updated = true;
-                else if (arg == "--install-update" && index + 2 < args.Length)
-                {
-                    int launcherId;
-                    if (!int.TryParse(args[index + 2], NumberStyles.None, CultureInfo.InvariantCulture, out launcherId)) return 2;
-                    return Updater.InstallInto(args[index + 1], launcherId);
-                }
                 else if (arg == "--report" && index + 1 < args.Length) reportFolder = Path.GetFullPath(args[++index]);
                 else if (arg == "--settings" && index + 1 < args.Length) settingsPath = Path.GetFullPath(args[++index]);
                 else if (arg == "--help" || arg == "/?") { Console.WriteLine("PlayroomNative.exe [--play | --prepare] [--game <dump folder>] [--settings <file>]"); return 0; }
@@ -523,6 +511,7 @@ namespace PlayroomNative
                                 var context = new ApplicationContext();
                                 process.EnableRaisingEvents = true;
                                 process.Exited += delegate { context.ExitThread(); };
+                                watcher.GameProcess = process;
                                 watcher.Start();
                                 if (!process.HasExited) Application.Run(context);
                             }
@@ -557,40 +546,9 @@ namespace PlayroomNative
                     (fraction, text) => Console.WriteLine("progress " + fraction.ToString("0.00", CultureInfo.InvariantCulture) + " " + text),
                     Console.WriteLine);
             }
-            var installer = Path.Combine(Game.Root, "install.ps1");
-            if (!File.Exists(installer)) { Console.WriteLine("install.ps1 is missing beside PlayroomNative.exe."); return 1; }
-            if (settings["dumpDir"].EndsWith(".zar", StringComparison.OrdinalIgnoreCase))
-            { Console.WriteLine("A .zar dump is converted by the release package's PlayroomNative.exe; from source, use the dump folder."); return 1; }
-            var problem = string.IsNullOrEmpty(settings["dumpDir"]) ? null : Game.CheckDump(settings["dumpDir"]);
-            if (problem != null) { Console.WriteLine(problem + " Choose the folder of your decrypted PPSA01325 dump."); return 1; }
-            var arguments = "-NoProfile -ExecutionPolicy Bypass -File \"" + installer + "\" -Yes -NoShortcut";
-            if (!string.IsNullOrEmpty(settings["dumpDir"])) arguments += " -DumpDir \"" + settings["dumpDir"] + "\"";
-            var info = new ProcessStartInfo("powershell.exe", arguments);
-            info.UseShellExecute = false;
-            info.RedirectStandardOutput = true;
-            info.RedirectStandardError = true;
-            info.CreateNoWindow = true;
-            info.WorkingDirectory = Game.Root;
-            using (var process = Process.Start(info))
-            {
-                process.ErrorDataReceived += (sender, e) => { if (e.Data != null) Console.WriteLine(e.Data); };
-                process.BeginErrorReadLine();
-                string line;
-                var step = new Regex(@"^==> (\d+)/(\d+)\s+(.*)$");
-                while ((line = process.StandardOutput.ReadLine()) != null)
-                {
-                    var match = step.Match(line);
-                    if (match.Success)
-                    {
-                        double done = (double.Parse(match.Groups[1].Value) - 1) / double.Parse(match.Groups[2].Value);
-                        Console.WriteLine("progress " + done.ToString("0.00", CultureInfo.InvariantCulture) + " " + match.Groups[3].Value);
-                    }
-                    else Console.WriteLine(line);
-                }
-                process.WaitForExit();
-                if (process.ExitCode == 0) Console.WriteLine("progress 1 Ready");
-                return process.ExitCode;
-            }
+            // A source build converts with install.ps1, which the developer runs in PowerShell from the repository.
+            Console.WriteLine("This is a source build: run install.ps1 in PowerShell in the repository folder to convert the game.");
+            return 1;
         }
     }
 
@@ -611,22 +569,6 @@ namespace PlayroomNative
                 }
             }
             catch (Exception) { return false; }
-        }
-
-        // Writes 0 with reg.exe started as administrator (Windows shows its consent prompt); true when it is off after.
-        public static bool SwitchOff()
-        {
-            try
-            {
-                var info = new ProcessStartInfo(System.IO.Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.System), "reg.exe"),
-                    "add \"HKLM\\" + KeyPath + "\" /v ShowDlssIndicator /t REG_DWORD /d 0 /f /reg:64");
-                info.UseShellExecute = true;
-                info.Verb = "runas";
-                info.WindowStyle = ProcessWindowStyle.Hidden;
-                using (var process = Process.Start(info)) process.WaitForExit();
-            }
-            catch (Exception) { }   // the consent prompt was declined
-            return !On();
         }
     }
 }

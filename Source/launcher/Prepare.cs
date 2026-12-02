@@ -165,6 +165,7 @@ namespace PlayroomNative
         [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
         static extern byte CreateSymbolicLink(string link, string target, int flags);
 
+
         // report(fraction, text) prints one "progress" line; log(text) any other line. Returns 0 when it worked.
         public static int Run(string dump, Action<double, string> report, Action<string> log)
         {
@@ -368,16 +369,45 @@ namespace PlayroomNative
                 if (!IsLink(link)) return;
                 Directory.Delete(link, false);   // removes the junction only, never the dump's files
             }
-            var info = new ProcessStartInfo("cmd.exe", "/d /c mklink /J \"" + link + "\" \"" + target + "\"");
-            info.UseShellExecute = false;
-            info.CreateNoWindow = true;
-            info.RedirectStandardOutput = true;
-            using (var process = Process.Start(info))
+            // What "mklink /J" does: an empty folder whose mount-point reparse data names the target.
+            Directory.CreateDirectory(link);
+            try
             {
-                process.StandardOutput.ReadToEnd();
-                process.WaitForExit();
-                if (process.ExitCode != 0) throw new IOException("cannot link " + link + " to " + target);
+                var full = Path.GetFullPath(target).TrimEnd('\\');
+                var substitute = Encoding.Unicode.GetBytes("\\??\\" + full);
+                var print = Encoding.Unicode.GetBytes(full);
+                var dataLength = 8 + substitute.Length + 2 + print.Length + 2;
+                var data = new byte[8 + dataLength];
+                BitConverter.GetBytes(MountPointTag).CopyTo(data, 0);
+                BitConverter.GetBytes((ushort)dataLength).CopyTo(data, 4);
+                BitConverter.GetBytes((ushort)0).CopyTo(data, 8);                             // substitute name offset
+                BitConverter.GetBytes((ushort)substitute.Length).CopyTo(data, 10);
+                BitConverter.GetBytes((ushort)(substitute.Length + 2)).CopyTo(data, 12);      // print name offset
+                BitConverter.GetBytes((ushort)print.Length).CopyTo(data, 14);
+                substitute.CopyTo(data, 16);
+                print.CopyTo(data, 16 + substitute.Length + 2);
+                using (var folder = CreateFileW(link, GenericWrite, 0, IntPtr.Zero, OpenExisting, BackupSemantics | OpenReparsePoint, IntPtr.Zero))
+                {
+                    int returned;
+                    if (folder.IsInvalid || !DeviceIoControl(folder, SetReparsePoint, data, data.Length, IntPtr.Zero, 0, out returned, IntPtr.Zero))
+                        throw new IOException("cannot link " + link + " to " + target + " (error " + Marshal.GetLastWin32Error() + ")");
+                }
+            }
+            catch
+            {
+                try { Directory.Delete(link, false); } catch (IOException) { }
+                throw;
             }
         }
+
+        const uint MountPointTag = 0xA0000003, SetReparsePoint = 0x000900A4;
+        const uint GenericWrite = 0x40000000, OpenExisting = 3, BackupSemantics = 0x02000000, OpenReparsePoint = 0x00200000;
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern Microsoft.Win32.SafeHandles.SafeFileHandle CreateFileW(string name, uint access, uint share, IntPtr security, uint creation, uint flags, IntPtr template);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        static extern bool DeviceIoControl(Microsoft.Win32.SafeHandles.SafeFileHandle device, uint code, byte[] input, int inputSize,
+            IntPtr output, int outputSize, out int returned, IntPtr overlapped);
     }
 }

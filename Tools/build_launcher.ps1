@@ -12,7 +12,7 @@ $Fw = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
 $Csc = Join-Path $Fw 'csc.exe'
 if (-not (Test-Path $Csc)) { throw ".NET Framework 4 compiler not found: $Csc" }
 $out = Join-Path $Root 'PlayroomNative.exe'
-$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll', 'System.IO.Compression.dll', 'System.IO.Compression.FileSystem.dll' | ForEach-Object { "/reference:$(Join-Path $Fw $_)" }
-& $Csc /nologo /target:winexe /optimize+ /platform:anycpu /utf8output /codepage:65001 "/out:$out" @refs (Get-ChildItem (Join-Path $Root 'Source\launcher\*.cs') | ForEach-Object FullName)
+$refs = 'System.dll', 'System.Core.dll', 'System.Drawing.dll', 'System.Windows.Forms.dll', 'System.Web.Extensions.dll' | ForEach-Object { "/reference:$(Join-Path $Fw $_)" }
+& $Csc /nologo /target:winexe /optimize+ /platform:anycpu /utf8output /codepage:65001 "/out:$out" "/win32icon:$(Join-Path $Root 'Source\launcher\PlayroomNative.ico')" "/win32manifest:$(Join-Path $Root 'Source\launcher\PlayroomNative.manifest')" @refs (Get-ChildItem (Join-Path $Root 'Source\launcher\*.cs') | ForEach-Object FullName)
 if ($LASTEXITCODE -ne 0) { throw "csc failed (exit $LASTEXITCODE)" }
 "built: $out"

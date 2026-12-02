@@ -1,7 +1,9 @@
 # Changelog
 
-## Unreleased
+## v0.3.4-preview — 2026-12-02
 
+- **German** in the launcher (Deutsch: all pages, tips, trophies, updates), also chosen automatically when Windows is in German.
+- **Fewer antivirus false positives** (VirusTotal flagged the launcher with machine-learning heuristics, 12 engines on v0.3.3): the launcher has version information, a manifest (`asInvoker`) and an icon (`Tools/make_icon.ps1`); it has no network code (About → Updates opens the GitHub releases page; RecompLauncher users are updated by RecompLauncher) and downloads nothing (a development `nvngx_dlss.dll` is explained, with NVIDIA's page and the `runtime\dlss` folder opened); it starts the game without `cmd.exe` (`HostProcess.cs`, the log written by Windows) and makes the dump folder links itself instead of `cmd /c mklink /J`; it starts no PowerShell and no `reg.exe` as administrator (the DLSS indicator button explains how to turn it off); the trophy notice no longer scans the running processes or uses native window calls (a plain always-on-top window on the game's screen).
 - **Aspect ratio** (Graphics → Aspect ratio: 16:9, 16:10, 21:9, 21:10): the game shows more of the world on ultrawide and 16:10 displays, and the HUD, menus and map stay a centered 16:9. The camera is patched per ratio (`Source/patches/PPSA01325-aspect-*.toml`; 16:10 keeps the horizontal view and shows more vertically through a small code cave in the projection builder) and AnyKyty patch `0016-playroom-aspect-hud.patch` centers the HUD, also with DLSS. The window is stretched to the display (set automatically); the first Play with a new ratio relinks and caches a matching executable. Details in [PATCHES.md](PATCHES.md#aspect-ratio).
 - `Tools/check_dump.py` accepts the game's `eboot.bin` (a SELF with the `4f 15 3d 1d` magic, the one the launcher's unwrapper reads); it was refused, which stopped `install.ps1` at "Validation failed". `install.ps1` now shows four lines of the check's output.
 
