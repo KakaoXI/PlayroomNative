@@ -41,3 +41,34 @@ The NaN itself comes from an entity position getter (virtual call `[rax+0x70]` i
 still unknown.
 
 `Tools/find_asserts.py <eboot.elf>` lists the assert sites with their source file and line.
+
+## Aspect ratio
+
+The launcher's **Aspect ratio** (16:9, 16:10, 21:9, 21:10) relinks the game with one more patch file,
+`Source/patches/PPSA01325-aspect-<ratio>.toml`, on top of `PPSA01325.toml` (and the DLSS mode file, when DLSS is on).
+The variant executable is cached as `AstroPlayroom-aspect-<ratio>.exe` (`AstroPlayroom-dlss-<mode>-aspect-<ratio>.exe`
+with DLSS), built by `DlssProfiles.Executable`. At 16:9 nothing changes.
+
+| Name | Address | Change | Purpose | Status |
+|---|---|---|---|---|
+| `camera_aspect_ctor` | `0x161970d` | `398ee33f` (16/9) → the new aspect as a float | the camera constructor's default aspect (field `+0x1ac`) | 21:9 tested |
+| `camera_aspect_clone` | `0x16198c8` | same | the camera clone constructor's default aspect | 21:9 tested |
+| `camera_fov_jump` | `0x1619bcf` | `c4e3794ac310` → `e9 accf9100 90` | 16:10 only: the projection builder jumps to the cave in place of the `vblendvps` that selects P11 | start-up only |
+| `camera_fov_cave` | `0x1f36b80` | zero tail → 48-byte cave | 16:10 only: the displaced `vblendvps`, then `P11 *= 0.9` (4 x `0.9f` at `+0x20`), then the jump back to `0x1619bd5` | start-up only |
+
+The camera's vertical FOV is fixed and its projection is `P11 = cot(fov/2)`, `P00 = P11 / aspect`. A larger aspect
+therefore widens the view at the same vertical FOV (21:9 and 21:10). 16:10 is narrower than 16:9, so the aspect alone
+would crop the sides: the cave multiplies P11 by `1.6 / (16/9) = 0.9`, which keeps `P00` (the horizontal view) as at
+16:9 and shows more above and below instead. The cave follows `timestep_cave` in the zero tail of the text segment.
+
+The render target stays 16:9 (3840 x 2160, or 1920 x 1080 and the DLSS sizes), and the window is stretched to the
+display (`KYTY_STRETCH=1`, set by the launcher): the 3D picture, drawn with the new aspect in the 16:9 picture, comes
+out undistorted. The HUD would be stretched with it, so AnyKyty patch `0016` (`PLAYROOM_HUD_ASPECT`, also set by the
+launcher) composes the final picture from a HUD image whose content sits in the central part that the stretch turns
+back into a 16:9 region (`1/aspect * 16/9` of the width for wide ratios, `aspect / (16/9)` of the height at 16:10); the
+rest of that image is the HUD's own edge column (row), so an empty HUD stays empty. The projection patches were found
+by tracing the camera class (`0x16196c0` constructor, `0x1619850` clone constructor, `0x1619a90` projection builder).
+
+Not covered: shadow and culling bounds were not traced (they follow the projection; check pop-in at the screen edges),
+full-screen 2D screens such as the title screen stay a centered 16:9 picture, and the orthographic UI cameras are
+unchanged. 16:10 was checked to start and run; its picture is untested.

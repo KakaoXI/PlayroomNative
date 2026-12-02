@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- **Aspect ratio** (Graphics → Aspect ratio: 16:9, 16:10, 21:9, 21:10): the game shows more of the world on ultrawide and 16:10 displays, and the HUD, menus and map stay a centered 16:9. The camera is patched per ratio (`Source/patches/PPSA01325-aspect-*.toml`; 16:10 keeps the horizontal view and shows more vertically through a small code cave in the projection builder) and AnyKyty patch `0016-playroom-aspect-hud.patch` centers the HUD, also with DLSS. The window is stretched to the display (set automatically); the first Play with a new ratio relinks and caches a matching executable. Details in [PATCHES.md](PATCHES.md#aspect-ratio).
+- `Tools/check_dump.py` accepts the game's `eboot.bin` (a SELF with the `4f 15 3d 1d` magic, the one the launcher's unwrapper reads); it was refused, which stopped `install.ps1` at "Validation failed". `install.ps1` now shows four lines of the check's output.
+
 ## v0.3.3-preview — 2026-12-01
 
 - **Updates install without PowerShell**: the launcher unpacks the package itself and the new launcher copies its package over the folder (`--install-update`, a small progress window), instead of a hidden PowerShell script run with `-ExecutionPolicy Bypass`, which some antivirus heuristics flagged. Saves, trophies, Output and the settings stay as before.

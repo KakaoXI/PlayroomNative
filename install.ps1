@@ -144,7 +144,7 @@ if ($dump.Version -and $dump.Version -ne $AppVer) {
 $local | Add-Member -NotePropertyName dumpDir -NotePropertyValue ($dump.Dir -replace '\\', '/') -Force
 $local | ConvertTo-Json | Set-Content -LiteralPath $localPath -Encoding UTF8
 Write-Ok 'Saved in astro.paths.local.json'
-& python -I "$Root\Tools\check_dump.py" $dump.Dir | Select-Object -Last 2 | ForEach-Object { Write-Note $_ }
+& python -I "$Root\Tools\check_dump.py" $dump.Dir | Select-Object -Last 4 | ForEach-Object { Write-Note $_ }
 if ($LASTEXITCODE -ne 0) { Stop-Install 'the dump did not pass the check (see the lines above).' }
 
 # ---------------------------------------------------------------- 3. space

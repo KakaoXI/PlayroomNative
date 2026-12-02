@@ -45,6 +45,19 @@
       "defaults": { "resolution": "auto" }
     },
     {
+      "id": "aspect",
+      "label": "Aspect ratio",
+      "help": "The shape of your display. Wider (21:9, 21:10) and taller (16:10) screens show more of the world; the HUD stays a centered 16:9. The window is stretched to the display. The first start with a new ratio converts the game again for a few minutes.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "16:9", "set": { "aspect": "16:9" } },
+        { "label": "16:10", "set": { "aspect": "16:10" } },
+        { "label": "21:9", "set": { "aspect": "21:9" } },
+        { "label": "21:10", "set": { "aspect": "21:10" } }
+      ],
+      "defaults": { "aspect": "16:9" }
+    },
+    {
       "id": "window",
       "label": "Window mode",
       "help": "F11 switches fullscreen while the game runs.",

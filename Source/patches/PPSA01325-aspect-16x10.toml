@@ -1,0 +1,38 @@
+# Camera aspect ratio 16:10 (1.6) with the same horizontal field of view as 16:9, so the view grows vertically
+# (Vert+). Appended to PPSA01325.toml when relinking.
+# The camera hardcodes 16/9 in its two constructors; the projection builder at 0x1619a90 gives P11 = cot(fov/2) and
+# P00 = P11 / aspect. With the aspect 1.6 and P11 multiplied by 0.9 (= 1.6 / (16/9)), P00 stays what it is at 16:9.
+# As with the other aspect patches, the render target stays 16:9 and the window is stretched (KYTY_STRETCH=1).
+# Requires Tools/prepare_eboot.py (text segment tail 0x1f36b00.. made file-backed); the cave sits after timestep_cave.
+
+[[patch]]
+name        = "camera_aspect_ctor"
+target      = "eboot.elf"
+va          = 0x161970d
+expected    = "398ee33f"
+value       = "cdcccc3f"
+description = "camera constructor: default aspect 16/9 -> 16/10"
+
+[[patch]]
+name        = "camera_aspect_clone"
+target      = "eboot.elf"
+va          = 0x16198c8
+expected    = "398ee33f"
+value       = "cdcccc3f"
+description = "camera clone constructor: default aspect 16/9 -> 16/10"
+
+[[patch]]
+name        = "camera_fov_jump"
+target      = "eboot.elf"
+va          = 0x1619bcf
+expected    = "c4e3794ac310"
+value       = "e9accf910090"
+description = "projection builder: jump to the cave in place of the vblendvps that selects P11 (cot(fov/2))"
+
+[[patch]]
+name        = "camera_fov_cave"
+target      = "eboot.elf"
+va          = 0x1f36b80
+expected    = "000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000"
+value       = "c4e3794ac310c5f8590512000000e942306eff000000000000000000000000006666663f6666663f6666663f6666663f"
+description = "cave: the displaced vblendvps, P11 *= 0.9 (4 x 0.9f at +0x20), jump back to 0x1619bd5"

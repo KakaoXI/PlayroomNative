@@ -43,6 +43,7 @@ Get-ChildItem "$B\core\libs\libs" -File | Where-Object { $_.Extension -in '.prx'
 foreach ($d in 'libgcc_s_seh-1.dll', 'libstdc++-6.dll', 'libwinpthread-1.dll') { Copy-Item "$Root\Tools\toolchains\winlibs\mingw64\bin\$d" "$stage\runtime\libs\" }
 Copy-Item "$Root\Source\patches\PPSA01325.toml" "$stage\runtime\patches\"
 Copy-Item "$Root\Source\patches\PPSA01325-dlss-*.toml" "$stage\runtime\patches\"
+Copy-Item "$Root\Source\patches\PPSA01325-aspect-*.toml" "$stage\runtime\patches\"
 Copy-Item "$Root\Source\input\anyps5-input.PPSA01325.ini" "$stage\runtime\input\"
 powershell -NoProfile -ExecutionPolicy Bypass -File "$Root\Tools\get_fonts.ps1" -Destination "$stage\runtime\fonts" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw 'font download failed' }
