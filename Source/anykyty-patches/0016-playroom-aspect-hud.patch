@@ -1,0 +1,232 @@
+diff --git a/core/kyty/graphics/host_gpu/renderer/render.h b/core/kyty/graphics/host_gpu/renderer/render.h
+--- a/core/kyty/graphics/host_gpu/renderer/render.h
++++ b/core/kyty/graphics/host_gpu/renderer/render.h
+@@ -627,6 +627,11 @@ private:
+ 	void PlayroomHudFeedbackBarrier(CommandBuffer& buffer, bool before_replay);
+ 	[[nodiscard]] vk::ImageView SelectPlayroomHud(CommandBuffer& buffer, const TextureBinding& hud,
+ 	                                              vk::Extent2D output, uint64_t flip);
++	struct PlayroomAspectHud;
++	[[nodiscard]] static float PlayroomAspectRatio();
++	[[nodiscard]] vk::ImageView CenterPlayroomHud(CommandBuffer& buffer, const TextureBinding& hud);
++	[[nodiscard]] vk::ImageView CenterPlayroomHudReplay(CommandBuffer& buffer);
++	[[nodiscard]] vk::ImageView BlitCenteredHud(CommandRecorder commands, vk::Image source, vk::Extent3D extent);
+ 	void NotePlayroomHudFallback(const char* reason);
+ 	void TrackPlayroomTemporalInputs(CommandBuffer& buffer, const DrawRenderState& state,
+ 	                              const PreparedBindings& pixel,
+@@ -663,6 +668,7 @@ private:
+ #if defined(ANYPS5_KYTY)
+ 	PlayroomDlss*             m_playroom_dlss = nullptr;
+ 	PlayroomHud*                          m_playroom_hud = nullptr;
++	PlayroomAspectHud*                    m_playroom_aspect_hud = nullptr;
+ 	std::optional<PlayroomFgCandidate>    m_playroom_fg_candidate;
+ 	bool (*m_playroom_fg_wants_capture)() noexcept = nullptr;
+ 
+diff --git a/core/kyty/graphics/host_gpu/renderer/renderDraw.cpp b/core/kyty/graphics/host_gpu/renderer/renderDraw.cpp
+--- a/core/kyty/graphics/host_gpu/renderer/renderDraw.cpp
++++ b/core/kyty/graphics/host_gpu/renderer/renderDraw.cpp
+@@ -2386,9 +2386,10 @@ void RenderExecutor::ExecutePreparedDraw(CommandBuffer& buffer, const DrawCallIn
+ 	                            state.ps_input_info.stage.module->info.shader_hash == playroom_composite_shader;
+ 	const bool playroom_composite = playroom_final && PlayroomCompositeEnabled();
+ 	const bool playroom_hud_composite = playroom_final && PlayroomHudEnabled();
++	const bool playroom_aspect_hud = playroom_final && PlayroomAspectRatio() != 0.0f;
+ 	const bool playroom_map_pixel = PlayroomHudEnabled() && state.ps_active &&
+ 	                                state.ps_input_info.stage.module->info.shader_hash == PlayroomMapPixelShader;
+-	if (state.ps_active && (playroom_composite || playroom_hud_composite ||
++	if (state.ps_active && (playroom_composite || playroom_hud_composite || playroom_aspect_hud ||
+ 	                        playroom_map_pixel ||
+ 	                        state.ps_input_info.target_packed_blend_mask != 0u)) {
+ 		m_draw_resource_key = 0;
+@@ -2558,7 +2559,7 @@ void RenderExecutor::ExecutePreparedDraw(CommandBuffer& buffer, const DrawCallIn
+ 	vk::ImageView scene_override;
+ 	vk::ImageView hud_override;
+ #if defined(ANYPS5_KYTY)
+-	if ((playroom_composite || playroom_hud_composite) && !pipeline.uses_image_heap && !feedback_aspects &&
++	if ((playroom_composite || playroom_hud_composite || playroom_aspect_hud) && !pipeline.uses_image_heap && !feedback_aspects &&
+ 	    m_draw_targets->color_count == 1 && m_draw_targets->colors[0].target_slot == 0 &&
+ 	    bindings.pixel.images.size() == 2 && bindings.pixel.table_images.empty()) {
+ 		const auto& resources = state.ps_input_info.stage.module->info.info.images;
+@@ -2577,6 +2578,10 @@ void RenderExecutor::ExecutePreparedDraw(CommandBuffer& buffer, const DrawCallIn
+ 		if (playroom_hud_composite && sampled_image(1)) {
+ 			hud_override = SelectPlayroomHud(buffer, bindings.pixel.images[1], output, flip);
+ 		}
++		if (playroom_aspect_hud && sampled_image(1)) {
++			hud_override = hud_override ? CenterPlayroomHudReplay(buffer)
++			                            : CenterPlayroomHud(buffer, bindings.pixel.images[1]);
++		}
+ 	}
+ #endif
+ 	auto vk_buffer = buffer.Handle();
+diff --git a/core/kyty/graphics/host_gpu/renderer/renderPssr.cpp b/core/kyty/graphics/host_gpu/renderer/renderPssr.cpp
+--- a/core/kyty/graphics/host_gpu/renderer/renderPssr.cpp
++++ b/core/kyty/graphics/host_gpu/renderer/renderPssr.cpp
+@@ -19,6 +19,7 @@
+ #include <atomic>
+ #include <cinttypes>
+ #include <cmath>
++#include <cstdlib>
+ #include <cstdio>
+ #include <mutex>
+ #include <optional>
+@@ -405,8 +406,8 @@ vk::ImageView RenderExecutor::PreparePlayroomHud(CommandBuffer& buffer, const Re
+ 		                                 vk::FormatFeatureFlagBits::eSampledImageFilterLinear |
+ 		                                 vk::FormatFeatureFlagBits::eColorAttachmentBlend;
+ 		const auto properties = graphics.GetFormatProperties(playroom_color_format);
+-		const auto usage = vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eColorAttachment |
+-		                   vk::ImageUsageFlagBits::eSampled;
++		const auto usage = vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eTransferSrc |
++		                   vk::ImageUsageFlagBits::eColorAttachment | vk::ImageUsageFlagBits::eSampled;
+ 		if ((properties.optimalTilingFeatures & format_features) != format_features ||
+ 		    !hud.output.Create(graphics, hud.output_extent, usage)) {
+ 			hud.allocation_failed = true;
+@@ -515,6 +516,140 @@ vk::ImageView RenderExecutor::SelectPlayroomHud(CommandBuffer& buffer, const Tex
+ 	return hud.output.view;
+ }
+ 
++struct RenderExecutor::PlayroomAspectHud {
++	PlayroomImage output;
++	vk::Extent3D extent {};
++	bool failed = false;
++	bool reported = false;
++};
++
++// PLAYROOM_HUD_ASPECT = the camera aspect ratio of the game patch (for example 2.3703704 for 21:9). The game still
++// draws a 16:9 picture that the window stretches to that ratio, so the HUD goes into the central part of its image
++// that stretches back to an undistorted 16:9: the full height and 16/9/aspect of the width when wider than 16:9, the
++// full width and aspect/(16/9) of the height when narrower.
++float RenderExecutor::PlayroomAspectRatio() {
++	static const float aspect = [] {
++		const char* text = std::getenv("PLAYROOM_HUD_ASPECT");
++		const float value = text != nullptr ? std::strtof(text, nullptr) : 0.0f;
++		return std::isfinite(value) && value > 1.0f && value < 8.0f && std::abs(value - 16.0f / 9.0f) > 0.01f ? value : 0.0f;
++	}();
++	return aspect;
++}
++
++vk::ImageView RenderExecutor::CenterPlayroomHud(CommandBuffer& buffer, const TextureBinding& binding) {
++	const float aspect = PlayroomAspectRatio();
++	if (aspect == 0.0f) return {};
++	const auto& view = binding.desc.view_info;
++	const auto& extent = binding.desc.info.extent;
++	const vk::ComponentMapping component_order {vk::ComponentSwizzle::eR, vk::ComponentSwizzle::eG,
++	                                            vk::ComponentSwizzle::eB, vk::ComponentSwizzle::eA};
++	if (binding.desc.type != TextureCache::BindingType::Texture || !binding.image_view ||
++	    view.type != vk::ImageViewType::e2D || view.format != playroom_color_format ||
++	    view.base_level != 0 || view.level_count != 1 || view.base_layer != 0 || view.layer_count != 1 ||
++	    (view.mapping != vk::ComponentMapping {} && view.mapping != component_order)) {
++		return {};
++	}
++	const auto ref = binding.TableImage();
++	auto* image = ref.Get(m_context.GetTextureCache().m_slot_images);
++	constexpr auto usage = vk::ImageUsageFlagBits::eSampled | vk::ImageUsageFlagBits::eTransferSrc;
++	if (!IsPlayroomColor(image, extent, usage) || image->info.data.address != binding.desc.info.data.address ||
++	    image->IsCpuDirty() || image->IsBufferModified() || !image->backing.subresource_states.empty()) {
++		return {};
++	}
++	buffer.EndRendering();
++	const auto commands = buffer.Handle();
++	const auto guest_layout = image->backing.state.layout;
++	const auto guest_access = image->backing.state.access_mask;
++	constexpr auto read = vk::ImageLayout::eTransferSrcOptimal;
++	image->Transit(read, vk::AccessFlagBits2::eTransferRead, {}, commands);
++	const auto centered = BlitCenteredHud(commands, image->backing.image, extent);
++	image->Transit(guest_layout, guest_access, {}, commands);
++	return centered;
++}
++
++// The HUD that the DLSS path has already replayed at output size, centered the same way.
++vk::ImageView RenderExecutor::CenterPlayroomHudReplay(CommandBuffer& buffer) {
++	if (PlayroomAspectRatio() == 0.0f || m_playroom_hud == nullptr || !m_playroom_hud->output.view ||
++	    !(m_playroom_hud->output.backing.usage & vk::ImageUsageFlagBits::eTransferSrc)) {
++		return {};
++	}
++	auto& source = m_playroom_hud->output;
++	buffer.EndRendering();
++	const auto commands = buffer.Handle();
++	source.Transit(commands, vk::ImageLayout::eTransferSrcOptimal, vk::PipelineStageFlagBits2::eAllTransfer,
++	               vk::AccessFlagBits2::eTransferRead);
++	const auto centered = BlitCenteredHud(commands, source.backing.image, m_playroom_hud->output_extent);
++	source.Transit(commands, vk::ImageLayout::eShaderReadOnlyOptimal, vk::PipelineStageFlagBits2::eFragmentShader,
++	               vk::AccessFlagBits2::eShaderSampledRead);
++	return centered;
++}
++
++// Records the blits of the HUD image (in TransferSrcOptimal) into the centered image and leaves that one ready to
++// sample. Returns its view, or none when it cannot be created.
++vk::ImageView RenderExecutor::BlitCenteredHud(CommandRecorder commands, vk::Image source, vk::Extent3D extent) {
++	const float aspect = PlayroomAspectRatio();
++	if (m_playroom_aspect_hud == nullptr) m_playroom_aspect_hud = new PlayroomAspectHud;
++	auto& hud = *m_playroom_aspect_hud;
++	if (hud.failed) return {};
++	auto& graphics = m_context.GetGraphics();
++	if (hud.output.view && hud.extent != extent) {
++		graphics.device.waitIdle();
++		hud.output.Destroy(graphics);
++		hud.output.view = vk::ImageView {};
++		hud.output.backing.state = {};
++	}
++	if (!hud.output.view) {
++		constexpr auto format_features = vk::FormatFeatureFlagBits::eBlitSrc | vk::FormatFeatureFlagBits::eBlitDst |
++		                                 vk::FormatFeatureFlagBits::eSampledImageFilterLinear;
++		const auto properties = graphics.GetFormatProperties(playroom_color_format);
++		if ((properties.optimalTilingFeatures & format_features) != format_features ||
++		    !hud.output.Create(graphics, extent, vk::ImageUsageFlagBits::eTransferDst | vk::ImageUsageFlagBits::eSampled)) {
++			hud.failed = true;
++			std::fprintf(stderr, "[playroom-aspect-hud] could not allocate the centered HUD image\n");
++			return {};
++		}
++		hud.extent = extent;
++	}
++
++	const auto width = static_cast<int32_t>(extent.width);
++	const auto height = static_cast<int32_t>(extent.height);
++	const float ratio = aspect > 16.0f / 9.0f ? (16.0f / 9.0f) / aspect : aspect / (16.0f / 9.0f);
++	const bool wide = aspect > 16.0f / 9.0f;
++	const int32_t inner_width = wide ? std::max<int32_t>(1, std::lround(width * ratio)) : width;
++	const int32_t inner_height = wide ? height : std::max<int32_t>(1, std::lround(height * ratio));
++	const int32_t left = (width - inner_width) / 2;
++	const int32_t top = (height - inner_height) / 2;
++
++	constexpr auto write = vk::ImageLayout::eTransferDstOptimal;
++	hud.output.Transit(commands, write, vk::PipelineStageFlagBits2::eAllTransfer, vk::AccessFlagBits2::eTransferWrite);
++	constexpr vk::ImageSubresourceLayers color {playroom_color_aspect, 0, 0, 1};
++	const auto region = [&](vk::Offset3D src0, vk::Offset3D src1, vk::Offset3D dst0, vk::Offset3D dst1) {
++		return vk::ImageBlit {.srcSubresource = color,
++		                      .srcOffsets = std::array<vk::Offset3D, 2> {src0, src1},
++		                      .dstSubresource = color,
++		                      .dstOffsets = std::array<vk::Offset3D, 2> {dst0, dst1}};
++	};
++	// The centered picture, and around it the HUD's own edge row or column stretched: wherever the HUD is empty the
++	// border is empty too, in whatever alpha convention the game uses, and a full-screen HUD continues to the edge.
++	std::array<vk::ImageBlit, 3> blits {
++	    region({0, 0, 0}, {width, height, 1}, {left, top, 0}, {left + inner_width, top + inner_height, 1}),
++	    wide ? region({0, 0, 0}, {1, height, 1}, {0, 0, 0}, {left, height, 1})
++	         : region({0, 0, 0}, {width, 1, 1}, {0, 0, 0}, {width, top, 1}),
++	    wide ? region({width - 1, 0, 0}, {width, height, 1}, {left + inner_width, 0, 0}, {width, height, 1})
++	         : region({0, height - 1, 0}, {width, height, 1}, {0, top + inner_height, 0}, {width, height, 1})};
++	const uint32_t blit_count = (wide ? left : top) > 0 ? 3 : 1;
++	commands.blitImage(source, vk::ImageLayout::eTransferSrcOptimal, hud.output.backing.image, write, blit_count,
++	                   blits.data(), vk::Filter::eLinear);
++	hud.output.Transit(commands, vk::ImageLayout::eShaderReadOnlyOptimal, vk::PipelineStageFlagBits2::eFragmentShader,
++	                   vk::AccessFlagBits2::eShaderSampledRead);
++	if (!hud.reported) {
++		hud.reported = true;
++		std::fprintf(stderr, "[playroom-aspect-hud] HUD %ux%u centered in %dx%d at %d,%d (aspect %.4f)\n", extent.width,
++		             extent.height, inner_width, inner_height, left, top, aspect);
++	}
++	return hud.output.view;
++}
++
+ bool RenderExecutor::PlayroomCompositeEnabled() {
+ 	return Dlss::ReadyForPlayroom();
+ }
+@@ -733,6 +868,10 @@ RenderExecutor::~RenderExecutor() {
+ 		m_playroom_hud->output.Destroy(m_context.GetGraphics());
+ 		delete m_playroom_hud;
+ 	}
++	if (m_playroom_aspect_hud != nullptr) {
++		m_playroom_aspect_hud->output.Destroy(m_context.GetGraphics());
++		delete m_playroom_aspect_hud;
++	}
+ 	if (m_playroom_dlss != nullptr) {
+ 		std::lock_guard lock(g_upscaler_mutex);
+ 		if (m_playroom_dlss->feature != nullptr) Dlss::ReleaseFeature(m_playroom_dlss->feature);

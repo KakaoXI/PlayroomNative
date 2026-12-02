@@ -49,7 +49,8 @@ def classify(path: str) -> str:
         if head[:4] == PS5_SELF_MAGIC:
             return "PS5 SELF container (requires validation by unwrap_self.py)"
         if head[:4] == PS4_SELF_MAGIC:
-            return "PS4 SELF container"
+            # same magic SelfUnwrap.cs accepts (0x1D3D154F); the game's eboot.bin uses it
+            return "PS5 SELF container (requires validation by unwrap_self.py)"
         return f"unknown magic {head[:4].hex()}"
 
 

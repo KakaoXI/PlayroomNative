@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Security.Cryptography;
 using System.Text;
 
@@ -143,29 +145,35 @@ namespace PlayroomNative
             return folder;
         }
 
+        // The game executable for the settings: the converted one, or a variant relinked with the extra game patches
+        // the settings need (the DLSS scene size for a mode, the camera aspect ratio), made once and reused.
         public static string Executable(Settings settings)
         {
-            if (settings.UpscaleType != "dlss") return Game.Exe;
-            var mode = settings.DlssMode;
+            var mode = settings.UpscaleType == "dlss" ? settings.DlssMode : null;
+            var aspect = settings.AspectKey;
+            if (mode == null && aspect == null) return Game.Exe;
+            var variant = string.Join("-", new[] { mode != null ? "dlss-" + mode : null, aspect != null ? "aspect-" + aspect : null }.Where(part => part != null));
             var packaged = NativePrepare.Available;
             var relinker = packaged ? Path.Combine(NativePrepare.RuntimeDir, "relinker.exe") :
                 Path.Combine(Game.Root, "Build", "anykyty", "core", "relinker", "relinker.exe");
             var patchDir = packaged ? Path.Combine(NativePrepare.RuntimeDir, "patches") : Path.Combine(Game.Root, "Source", "patches");
             var basePatch = Path.Combine(patchDir, "PPSA01325.toml");
-            var modePatch = Path.Combine(patchDir, "PPSA01325-dlss-" + mode + ".toml");
+            var extraPatches = new List<string>();
+            if (mode != null) extraPatches.Add(Path.Combine(patchDir, "PPSA01325-dlss-" + mode + ".toml"));
+            if (aspect != null) extraPatches.Add(Path.Combine(patchDir, "PPSA01325-aspect-" + aspect + ".toml"));
             var eboot = Path.Combine(Game.Root, "Build", "elf-input", "eboot.elf");
             if (!File.Exists(relinker) || !File.Exists(eboot))
-                throw new InvalidOperationException("Choose your dump and press Convert / Update to prepare the files needed for DLSS.");
-            if (!File.Exists(basePatch) || !File.Exists(modePatch))
-                throw new InvalidOperationException("The DLSS conversion patches are missing. Use a complete PlayroomNative package.");
+                throw new InvalidOperationException("Choose your dump and press Convert / Update to prepare the files needed for DLSS or another aspect ratio.");
+            if (!File.Exists(basePatch) || extraPatches.Any(patch => !File.Exists(patch)))
+                throw new InvalidOperationException("The game patches for DLSS or the aspect ratio are missing. Use a complete PlayroomNative package.");
 
             var work = Path.Combine(Game.Root, "Build", "dlss");
             Directory.CreateDirectory(work);
-            var exe = Path.Combine(Game.GameDir, "AstroPlayroom-dlss-" + mode + ".exe");
-            var stamp = Path.Combine(work, mode + ".stamp");
+            var exe = Path.Combine(Game.GameDir, "AstroPlayroom-" + variant + ".exe");
+            var stamp = Path.Combine(work, variant + ".stamp");
             using (NativePrepare.OpenConversionLock())
             {
-                var patches = File.ReadAllText(basePatch) + "\n" + File.ReadAllText(modePatch);
+                var patches = File.ReadAllText(basePatch) + "\n" + string.Join("\n", extraPatches.Select(path => File.ReadAllText(path)));
                 string fingerprint;
                 using (var sha = SHA256.Create())
                 using (var input = File.OpenRead(eboot))
@@ -183,12 +191,12 @@ namespace PlayroomNative
                     File.Exists(stamp) && File.ReadAllText(stamp) == fingerprint) return exe;
 
                 File.Delete(stamp);
-                var mergedPatch = Path.Combine(work, mode + ".toml");
+                var mergedPatch = Path.Combine(work, variant + ".toml");
                 File.WriteAllText(mergedPatch, patches, new UTF8Encoding(false));
                 Directory.CreateDirectory(Game.LogDir);
                 NativePrepare.RelinkGame(relinker, eboot, mergedPatch, exe,
-                    Path.Combine(Game.LogDir, "relink_dlss_" + mode + ".log"), null, null);
-                if (!File.Exists(exe)) throw new InvalidOperationException("The relinker did not write the DLSS game executable.");
+                    Path.Combine(Game.LogDir, "relink_" + variant.Replace('-', '_') + ".log"), null, null);
+                if (!File.Exists(exe)) throw new InvalidOperationException("The relinker did not write the game executable for " + variant + ".");
                 File.WriteAllText(stamp, fingerprint);
                 return exe;
             }

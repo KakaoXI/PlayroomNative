@@ -1,0 +1,21 @@
+# Camera aspect ratio 21:9 (64/27 = 2.3703704). Appended to PPSA01325.toml when relinking.
+# The camera class (aspect at +0x1ac, vertical FOV at +0x1a4) hardcodes 16/9 in its two constructors, and the
+# projection builder at 0x1619a90 divides by it, so a larger aspect widens the view (Hor+) at the same vertical FOV.
+# The render target stays 16:9 and the window is stretched (KYTY_STRETCH=1) to the display; the runtime draws the HUD
+# in the central 16:9 part (PLAYROOM_HUD_ASPECT, anykyty patch 0016).
+
+[[patch]]
+name        = "camera_aspect_ctor"
+target      = "eboot.elf"
+va          = 0x161970d
+expected    = "398ee33f"
+value       = "26b41740"
+description = "camera constructor: default aspect 16/9 -> 21/9"
+
+[[patch]]
+name        = "camera_aspect_clone"
+target      = "eboot.elf"
+va          = 0x16198c8
+expected    = "398ee33f"
+value       = "26b41740"
+description = "camera clone constructor: default aspect 16/9 -> 21/9"
