@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.3.8-preview — 2026-12-03
+
+- **Clouds on AMD Radeon cards, second attempt** (`0020-graphics-guest-wave-size.patch`): the game mixes shaders written for 32-wide and 64-wide waves. The recompiler writes lane operations (ballots, first-lane reads, shuffles) for the guest's wave size and assumes the host subgroup has that size. Compute pipelines already required it; graphics pipelines did not, so on Radeon cards (64-wide by default) a wave32 pixel or vertex shader could run 64-wide and its lanes 32-63 read the wrong half. Graphics pipelines now require the guest's wave size for vertex and fragment stages when the driver allows it (`requiredSubgroupSizeStages`); mesh stages keep the driver's size. A `[subgroup]` log line names what the card supports and whether each mismatch was fixed or left. `KYTY_GRAPHICS_WAVE=0` turns it off. No change on NVIDIA (32-wide only), tested on an RTX 5080. Not verified on AMD yet.
+- v0.3.7 logs from an RX 9060 XT ruled out the BC6H theory: no BC image (BC6H or BC5) gets storage usage on AMD, but the game never makes a storage view on one. Hardware ray tracing off did not change the clouds either.
+
 ## v0.3.7-preview — 2026-12-03
 
 - **RecompLauncher: Graphics card and Record performance** in Advanced. RecompLauncher only shows the options in `recomplauncher.json`, and these two were missing; the card is a list (Automatic, NVIDIA GeForce, AMD Radeon RX, Intel Arc), since RecompLauncher has no text fields.
