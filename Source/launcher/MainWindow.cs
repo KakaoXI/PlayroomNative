@@ -431,7 +431,7 @@ namespace PlayroomNative
             upscaleType = Choice(UpscaleTypes, "upscaleType", false);
             Row(page, ref y, "g.upscale", upscaleType, 300, null);
             dlssMode = Choice(DlssModes, "dlssMode", false);
-            Row(page, ref y, "g.dlssMode", dlssMode, 300, "g.dlssMode.d");
+            Row(page, ref y, "g.dlssMode", dlssMode, 300, null);
             var dlssCapable = GraphicsCards.DlssCapable(settings["gpu"]);
             if (!dlssCapable)
             {
