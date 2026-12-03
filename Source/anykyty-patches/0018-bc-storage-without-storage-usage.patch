@@ -1,0 +1,52 @@
+diff --git a/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp b/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp
+index 4f7ac15..96f6483 100644
+--- a/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp
++++ b/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp
+@@ -1719,6 +1719,16 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
+ 		if (requested.GetColorTransform() != cached.info.GetColorTransform()) {
+ 			return {ExpandImage(requested, cached_id)};
+ 		}
++		// Changed by PlayroomNative (2026-12-03): the guest writes block-compressed textures through a plain format of
++		// the block's size (BC6H through R32G32B32A32_UINT, for example). That reuses the compressed image with a plain
++		// storage view, which needs storage usage on it; drivers that refuse storage on a BC format (AMD: BC6H) left
++		// the image without it, so the writes were lost and the texture never rendered (Astro's Playroom clouds on
++		// Radeon cards). Such a write gets a plain image of its own, filled from the compressed one; the next sampled
++		// use of the compressed format copies it back (the branch below), as every driver allows.
++		if (binding == BindingType::Storage && !requested.IsBlock() && cached.info.IsBlock() &&
++		    !(cached.backing.usage & vk::ImageUsageFlagBits::eStorage)) {
++			return {ExpandImage(requested, cached_id)};
++		}
+ 		if (requested.IsBlock() && !cached.info.IsBlock()) {
+ 			return {ExpandImage(requested, cached_id)};
+ 		}
+diff --git a/core/kyty/graphics/host_gpu/renderer/image/image.cpp b/core/kyty/graphics/host_gpu/renderer/image/image.cpp
+index d5611fd..341cb24 100644
+--- a/core/kyty/graphics/host_gpu/renderer/image/image.cpp
++++ b/core/kyty/graphics/host_gpu/renderer/image/image.cpp
+@@ -396,11 +396,22 @@ void Image::CopyImage(Image& source) {
+ 	const auto destination_aspect =
+ 	    FullAspectMask(backing.format) & ~vk::ImageAspectFlagBits::eStencil;
+ 	std::array<vk::ImageCopy, std::tuple_size_v<decltype(ImageInfo::mip_layout)>> copies {};
++	// Changed by PlayroomNative (2026-12-03): between a block-compressed image and a plain image whose texels are its
++	// blocks, the copy extent is in the source's texels: count both sides in blocks, then convert to source texels
++	// (clamped to the source level, as a compressed copy may end at its edge).
++	const uint32_t source_block      = source.info.IsBlock() ? 4u : 1u;
++	const uint32_t destination_block = info.IsBlock() ? 4u : 1u;
++	const auto     copy_size         = [&](uint32_t source_size, uint32_t destination_size) {
++		if (source_block == destination_block) return std::min(source_size, destination_size);
++		const auto blocks = std::min((source_size + source_block - 1) / source_block,
++		                             (destination_size + destination_block - 1) / destination_block);
++		return std::min(blocks * source_block, source_size);
++	};
+ 	for (uint32_t level = 0; level < levels; level++) {
+-		const auto width  = std::min(std::max(source.backing.extent.width >> level, 1u),
+-		                             std::max(backing.extent.width >> level, 1u));
+-		const auto height = std::min(std::max(source.backing.extent.height >> level, 1u),
+-		                             std::max(backing.extent.height >> level, 1u));
++		const auto width  = copy_size(std::max(source.backing.extent.width >> level, 1u),
++		                              std::max(backing.extent.width >> level, 1u));
++		const auto height = copy_size(std::max(source.backing.extent.height >> level, 1u),
++		                              std::max(backing.extent.height >> level, 1u));
+ 		const auto depth  = std::max(base_depth >> level, 1u);
+ 		const auto [source_layers, destination_layers] = SanitizeCopyLayers(source, *this, depth);
+ 

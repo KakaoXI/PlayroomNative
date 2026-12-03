@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.3.6-preview — 2026-12-03
+
+- **Clouds on AMD Radeon cards** (test, `0018-bc-storage-without-storage-usage.patch`): the game writes some block-compressed (BC6H) textures itself; AMD drivers refuse storage on BC formats, so the engine dropped those writes and the clouds rendered as flat, jagged shapes. Such a write now gets a plain image of its own and is copied into the compressed one on the GPU; `Image::CopyImage` counts the extent in source texels between compressed and plain images. NVIDIA is unchanged. Not verified on AMD yet.
+- **DLSS map at native resolution immediately** and all DLSS modes marked as working (pull request #15 by miomjon).
+- **Graphics cards without mesh shaders are named before the game starts**: the engine draws the PS5's primitive shaders as Vulkan mesh shaders and has no other way, so a GTX 10 series card (or older NVIDIA, AMD RX 400/500/Vega/5000, Intel UHD/Iris) closed the game at once ("Not implemented (!m_graphics.mesh_shader_enabled)"). The Play page says so, Play asks before starting, and `--play` prints it (`GraphicsCards.MeshShaders`, from the card's name). The README states the requirement: NVIDIA GTX 16 series or RTX, AMD RX 6000 or newer, Intel Arc.
+
 ## v0.3.5-preview — 2026-12-02
 
 v0.3.4-preview was not released: its changes come with this version.

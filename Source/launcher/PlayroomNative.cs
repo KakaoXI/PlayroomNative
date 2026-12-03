@@ -474,6 +474,9 @@ namespace PlayroomNative
             {
                 try
                 {
+                    var withoutMesh = GraphicsCards.WithoutMeshShaders(settings["gpu"]);
+                    if (withoutMesh.Count != 0)
+                        Console.Error.WriteLine(string.Join(" / ", withoutMesh) + " has no mesh shaders, which the engine needs: the game will most likely close at once. Supported: NVIDIA GTX 16 series or RTX, AMD RX 6000 or newer, Intel Arc.");
                     if (NativePrepare.RuntimeChanged)
                     {
                         // Started by RecompLauncher after an update: the converted game still has the earlier engine.

@@ -371,7 +371,9 @@ namespace PlayroomNative
             var lines = new List<string> { L.F("home.card", cards.Count > 0 ? string.Join(" / ", cards) : "?") };
             if (GraphicsCards.DlssCapable(settings["gpu"])) lines.Add(L.S("home.dlssOk"));
             else lines.Add(L.S("home.noDlss"));
-            if (GraphicsCards.SoftwareRayTracing(settings["gpu"])) lines.Add(L.S("home.gtx"));
+            var withoutMesh = GraphicsCards.WithoutMeshShaders(settings["gpu"]);
+            if (withoutMesh.Count != 0) lines.Insert(1, L.F("home.noMesh", string.Join(" / ", withoutMesh)));
+            else if (GraphicsCards.SoftwareRayTracing(settings["gpu"])) lines.Add(L.S("home.gtx"));
             try
             {
                 var book = TrophyBook.Load(settings["dumpDir"], L.Code);
@@ -1105,6 +1107,11 @@ namespace PlayroomNative
         {
             Collect();
             SaveSettings(false);
+            // A graphics card without mesh shaders closes the game at once (GraphicsCards.MeshShaders): say so first.
+            var withoutMesh = GraphicsCards.WithoutMeshShaders(settings["gpu"]);
+            if (withoutMesh.Count != 0 &&
+                MessageBox.Show(this, L.F("play.noMesh", string.Join(" / ", withoutMesh)), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
             // An update leaves the converted game with the earlier engine: convert it again first (NativePrepare).
             if (NativePrepare.RuntimeChanged && Game.CheckDump(settings["dumpDir"]) == null)
             {

@@ -42,6 +42,47 @@ namespace PlayroomNative
             return names;
         }
 
+        // The engine turns the PS5's primitive shaders into Vulkan mesh shaders and has no other way to draw them, so a card
+        // without mesh shaders closes the game (AnyKyty pipelineCache: "Not implemented (!m_graphics.mesh_shader_enabled)").
+        // They came with NVIDIA Turing (GTX 16 series, RTX), AMD RDNA2 (RX 6000) and Intel Arc. From the card's name:
+        // true has them, false has not, null when the name is not recognised.
+        public static bool? MeshShaders(string name)
+        {
+            var n = (name ?? "").ToUpperInvariant();
+            if (n.Contains("NVIDIA") || n.Contains("GEFORCE") || n.Contains("QUADRO"))
+            {
+                if (n.Contains("RTX")) return true;
+                var gtx = System.Text.RegularExpressions.Regex.Match(n, @"GTX\s*(\d{3,4})");
+                if (gtx.Success) return gtx.Groups[1].Value.StartsWith("16", StringComparison.Ordinal);
+                if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\bGT\s*\d{3,4}") || System.Text.RegularExpressions.Regex.IsMatch(n, @"QUADRO\s+[KMP]\d")) return false;
+                return null;
+            }
+            if (n.Contains("RADEON") || n.Contains("AMD"))
+            {
+                var rx = System.Text.RegularExpressions.Regex.Match(n, @"RX\s*(\d{3,4})");
+                if (rx.Success) return rx.Groups[1].Value.Length == 4 && rx.Groups[1].Value[0] >= '6';   // RX 6000 and newer; RX 400/500/5000 not
+                if (n.Contains("VEGA")) return false;
+                if (System.Text.RegularExpressions.Regex.IsMatch(n, @"\b[6-9]\d0M\b")) return true;      // Radeon 680M, 780M, 890M
+                return null;
+            }
+            if (n.Contains("INTEL"))
+            {
+                if (n.Contains("ARC")) return true;
+                if (n.Contains("UHD") || n.Contains("IRIS") || n.Contains("HD GRAPHICS")) return false;
+                return null;
+            }
+            return null;
+        }
+
+        // The cards the game would use (the chosen one, or all of them) when none of them has mesh shaders; empty when one
+        // has them or is not recognised.
+        public static System.Collections.Generic.List<string> WithoutMeshShaders(string chosen)
+        {
+            var candidates = Names().Where(name => string.IsNullOrWhiteSpace(chosen) || name.IndexOf(chosen.Trim(), StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            if (candidates.Count == 0 || candidates.Any(name => MeshShaders(name) != false)) return new System.Collections.Generic.List<string>();
+            return candidates;
+        }
+
         // NVIDIA GTX cards (10 and 16 series) offer Vulkan ray queries without RT cores: the driver runs them in software,
         // far too slowly for the game. On such a card (the chosen one, or the only kind present) ray tracing is computed
         // in the game's shaders instead (KYTY_NATIVE_RT=0).
