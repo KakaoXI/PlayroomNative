@@ -661,7 +661,39 @@ namespace PlayroomNative
             CheckRow(page, ref y, compileNotice, null);
             record = Check("a.record", settings["record"] == "1");
             CheckRow(page, ref y, record, "a.record.d");
+            var clearCache = FlatButton(L.S("a.cache"), FieldBack);
+            clearCache.SetBounds(28, y, 320, 32);
+            clearCache.Click += delegate { ClearShaderCache(); };
+            page.Controls.Add(clearCache);
+            y += 40;
+            y = Description(page, y, "a.cache.d", 46) + 10;
             return page;
+        }
+
+        // Same folder as RecompLauncher's "Shader cache" action (game/_PipelineCache). The engine builds it again.
+        void ClearShaderCache()
+        {
+            if (running) { MessageBox.Show(this, L.S("a.cache.busy"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            var folder = Path.Combine(Game.GameDir, "_PipelineCache");
+            var files = Directory.Exists(folder) ? new DirectoryInfo(folder).GetFiles("*", SearchOption.AllDirectories) : new FileInfo[0];
+            if (files.Length == 0) { MessageBox.Show(this, L.S("a.cache.empty"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information); return; }
+            long bytes = 0;
+            foreach (var file in files) bytes += file.Length;
+            var size = (bytes / 1048576.0).ToString("0.#", CultureInfo.CurrentCulture) + " MB";
+            if (MessageBox.Show(this, L.F("a.cache.ask", size), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+            string failed = null;
+            foreach (var file in files)
+            {
+                try { file.Delete(); }
+                catch (Exception error) { if (failed == null) failed = error.Message; }
+            }
+            foreach (var directory in new DirectoryInfo(folder).GetDirectories())
+            {
+                try { directory.Delete(true); }
+                catch (Exception) { }
+            }
+            if (failed != null) MessageBox.Show(this, L.S("a.cache.error") + failed, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            else MessageBox.Show(this, L.S("a.cache.done"), Text, MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
 
         Control BuildAbout()

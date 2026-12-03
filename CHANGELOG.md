@@ -3,6 +3,8 @@
 ## Unreleased
 
 - **RecompLauncher: Graphics card and Record performance** in Advanced. RecompLauncher only shows the options in `recomplauncher.json`, and these two were missing; the card is a list (Automatic, NVIDIA GeForce, AMD Radeon RX, Intel Arc), since RecompLauncher has no text fields.
+- **Clear shader cache** button in Advanced (asks first, shows the size, refuses while the game runs): it empties `_PipelineCache`, the same folder as RecompLauncher's Shader cache → Clear.
+- **AMD cloud diagnostics** (`0019-block-storage-diagnostics.patch`): 0018 did not fix the clouds on an RX 9060 XT, so the engine now names the route. It logs `[block-storage]` lines (a limited number) for each block-compressed image created without storage usage, each storage view made on an image without storage usage (with the engine code that asked for it), and each write 0018 moves to a plain copy. `KYTY_NO_BC6H_STORAGE=1` treats BC6H as a format without storage, as Radeon drivers report it, so the AMD route can be followed on any card. A first run with it on an NVIDIA card: 48 BC6H images made without storage usage, no storage view on any of them, 0018 never used, and the clouds stayed right. So the BC6H warning is probably not what breaks the clouds; a log from an AMD card will confirm it.
 
 ## v0.3.6-preview — 2026-12-03
 

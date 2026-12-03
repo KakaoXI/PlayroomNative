@@ -1,0 +1,121 @@
+diff --git a/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp b/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp
+index 96f6483..484b585 100644
+--- a/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp
++++ b/core/kyty/graphics/host_gpu/renderer/cache/textureCache.cpp
+@@ -27,7 +27,9 @@
+ 
+ #include <algorithm>
+ #include <array>
++#include <atomic>
+ #include <bit>
++#include <fmt/format.h>
+ #include <cinttypes>
+ #include <cstdio>
+ #if defined(ANYPS5_KYTY)
+@@ -1727,6 +1729,16 @@ TextureCache::OverlapResult TextureCache::ResolveOverlap(const ImageInfo& reques
+ 		// use of the compressed format copies it back (the branch below), as every driver allows.
+ 		if (binding == BindingType::Storage && !requested.IsBlock() && cached.info.IsBlock() &&
+ 		    !(cached.backing.usage & vk::ImageUsageFlagBits::eStorage)) {
++			static std::atomic<int> reported {0};
++			if (reported.fetch_add(1, std::memory_order_relaxed) < 32) {
++				Log::WriteToConsoleAndLog(fmt::format(
++				    "[block-storage] storage write over a compressed image moved to a plain copy: guest "
++				    "0x{:016x} {} {}x{} over {} {}x{}\n",
++				    requested.data.address, vk::to_string(requested.pixel_format),
++				    requested.extent.width, requested.extent.height,
++				    vk::to_string(cached.info.pixel_format), cached.info.extent.width,
++				    cached.info.extent.height));
++			}
+ 			return {ExpandImage(requested, cached_id)};
+ 		}
+ 		if (requested.IsBlock() && !cached.info.IsBlock()) {
+diff --git a/core/kyty/graphics/host_gpu/renderer/image/image.cpp b/core/kyty/graphics/host_gpu/renderer/image/image.cpp
+index 341cb24..a40b384 100644
+--- a/core/kyty/graphics/host_gpu/renderer/image/image.cpp
++++ b/core/kyty/graphics/host_gpu/renderer/image/image.cpp
+@@ -14,6 +14,7 @@
+ #include <array>
+ #include <atomic>
+ #include <cstdint>
++#include <cstdlib>
+ #include <fmt/format.h>
+ #include <xxhash.h>
+ 
+@@ -56,7 +57,15 @@ ImageCreateFlags(const GraphicContext& graphics, const ImageInfo& info, vk::Imag
+ 	auto usage = vk::ImageUsageFlagBits::eTransferSrc | vk::ImageUsageFlagBits::eTransferDst;
+ 	if (info.IsBlock()) {
+ 		usage |= vk::ImageUsageFlagBits::eSampled;
+-		if (graphics.supports_block_texel_view) {
++		// Added by PlayroomNative (2026-12-03): KYTY_NO_BC6H_STORAGE=1 treats BC6H as a format without storage
++		// support, as Radeon drivers report it, so the AMD route can be followed in a log on any card.
++		static const bool no_bc6h_storage = [] {
++			const char* value = std::getenv("KYTY_NO_BC6H_STORAGE");
++			return value != nullptr && value[0] == '1';
++		}();
++		const bool bc6h = info.pixel_format == vk::Format::eBc6HUfloatBlock ||
++		                  info.pixel_format == vk::Format::eBc6HSfloatBlock;
++		if (graphics.supports_block_texel_view && !(no_bc6h_storage && bc6h)) {
+ 			const auto storage = usage | vk::ImageUsageFlagBits::eStorage;
+ 			if (graphics.GetImageFormatProperties(info.pixel_format, HostImageType(info.type),
+ 			                                      vk::ImageTiling::eOptimal, storage,
+@@ -769,6 +778,19 @@ Image::Image(GraphicContext& graphics, CommandScheduler& scheduler, const ImageI
+ 		     create.extent.width, create.extent.height, create.extent.depth,
+ 		     static_cast<int>(create.format), create.arrayLayers, create.mipLevels);
+ 	}
++	// Added by PlayroomNative (2026-12-03): diagnostics for Radeon cards, which refuse storage on some
++	// block-compressed formats (BC6H). Names each such image, so a log shows which textures the guest may write.
++	if (info.IsBlock() && !(create.usage & vk::ImageUsageFlagBits::eStorage)) {
++		static std::atomic<int> reported {0};
++		if (reported.fetch_add(1, std::memory_order_relaxed) < 48) {
++			Log::WriteToConsoleAndLog(fmt::format(
++			    "[block-storage] compressed image without storage usage: guest 0x{:016x} format {} "
++			    "{}x{}x{} levels {} layers {}\n",
++			    info.data.address, vk::to_string(info.pixel_format), info.extent.width,
++			    info.extent.height, info.extent.depth, info.resources.levels,
++			    info.resources.layers));
++		}
++	}
+ 	SetVulkanObjectNameF(
+ 	    graphics.device, backing.image,
+ 	    "Kyty.Image[guest=0x{:016x} size=0x{:x} extent={}x{}x{} format={} mips={} layers={} samples={}]",
+diff --git a/core/kyty/graphics/host_gpu/renderer/image/imageView.cpp b/core/kyty/graphics/host_gpu/renderer/image/imageView.cpp
+index 2577866..f34088c 100644
+--- a/core/kyty/graphics/host_gpu/renderer/image/imageView.cpp
++++ b/core/kyty/graphics/host_gpu/renderer/image/imageView.cpp
+@@ -1,9 +1,13 @@
+ #include "graphics/host_gpu/renderer/image/imageView.h"
+ 
+ #include "common/assert.h"
++#include "common/logging/log.h"
+ #include "graphics/host_gpu/graphicContext.h"
+ #include "graphics/host_gpu/renderer/image/image.h"
+ 
++#include <atomic>
++#include <fmt/format.h>
++
+ namespace Libs::Graphics {
+ 
+ namespace {
+@@ -315,6 +319,22 @@ vk::ImageView Image::FindView(const ImageViewInfo& view_info, std::source_locati
+ 		     static_cast<unsigned>(caller.line()), static_cast<int>(info.pixel_format));
+ 	}
+ 
++	// Added by PlayroomNative (2026-12-03): a storage view needs storage usage on its image. Drivers that refuse
++	// storage on a block-compressed format (AMD: BC6H) leave such images without it, and writes through the view
++	// are lost. Names each case and the code that asked for it, so a log shows the route the guest takes.
++	if (is_storage && !(image.usage & vk::ImageUsageFlagBits::eStorage)) {
++		static std::atomic<int> reported {0};
++		if (reported.fetch_add(1, std::memory_order_relaxed) < 64) {
++			Log::WriteToConsoleAndLog(fmt::format(
++			    "[block-storage] storage view on an image without storage usage: guest 0x{:016x} "
++			    "image {} view {} {}x{}x{} mip {}+{} layer {}+{} from {}:{}\n",
++			    info.data.address, vk::to_string(image.format), vk::to_string(normalized.format),
++			    image.extent.width, image.extent.height, image.extent.depth, normalized.base_level,
++			    normalized.level_count, normalized.base_layer, normalized.layer_count,
++			    caller.file_name(), static_cast<unsigned>(caller.line())));
++		}
++	}
++
+ 	vk::ImageViewUsageCreateInfo usage {};
+ 	usage.usage = is_storage ? vk::ImageUsageFlagBits::eStorage
+ 	                         : image.usage & ~vk::ImageUsageFlagBits::eStorage;
