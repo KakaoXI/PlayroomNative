@@ -351,6 +351,30 @@
       "defaults": { "trophyNotice": "1" }
     },
     {
+      "id": "gpu",
+      "label": "Graphics card",
+      "help": "Which graphics card the game runs on. On laptops and PCs with integrated graphics, pick your NVIDIA or AMD card so the game cannot end up on the integrated one.",
+      "group": "Advanced",
+      "choices": [
+        { "label": "Automatic", "set": { "gpu": "" } },
+        { "label": "NVIDIA GeForce", "set": { "gpu": "GeForce" } },
+        { "label": "AMD Radeon RX", "set": { "gpu": "Radeon RX" } },
+        { "label": "Intel Arc", "set": { "gpu": "Arc" } }
+      ],
+      "defaults": { "gpu": "" }
+    },
+    {
+      "id": "record",
+      "label": "Record performance (for bug reports)",
+      "help": "Records every frame and the memory use while you play. When the game closes, report.txt is written in a measure_<date> folder under Logs (Logs button): attach that folder to your GitHub issue. report.txt holds no personal data or folder paths.",
+      "group": "Advanced",
+      "choices": [
+        { "label": "Off", "set": { "record": "0" } },
+        { "label": "On", "set": { "record": "1" } }
+      ],
+      "defaults": { "record": "0" }
+    },
+    {
       "id": "nativert",
       "label": "Hardware ray tracing",
       "help": "Off computes the game's ray tracing in shaders on any card. Try it off if reflections look wrong or the game is unstable.",

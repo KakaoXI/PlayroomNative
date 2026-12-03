@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **RecompLauncher: Graphics card and Record performance** in Advanced. RecompLauncher only shows the options in `recomplauncher.json`, and these two were missing; the card is a list (Automatic, NVIDIA GeForce, AMD Radeon RX, Intel Arc), since RecompLauncher has no text fields.
+
 ## v0.3.6-preview — 2026-12-03
 
 - **Clouds on AMD Radeon cards** (test, `0018-bc-storage-without-storage-usage.patch`): the game writes some block-compressed (BC6H) textures itself; AMD drivers refuse storage on BC formats, so the engine dropped those writes and the clouds rendered as flat, jagged shapes. Such a write now gets a plain image of its own and is copied into the compressed one on the GPU; `Image::CopyImage` counts the extent in source texels between compressed and plain images. NVIDIA is unchanged. Not verified on AMD yet.
