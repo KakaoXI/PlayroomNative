@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.7-preview — 2026-12-03
 
 - **RecompLauncher: Graphics card and Record performance** in Advanced. RecompLauncher only shows the options in `recomplauncher.json`, and these two were missing; the card is a list (Automatic, NVIDIA GeForce, AMD Radeon RX, Intel Arc), since RecompLauncher has no text fields.
 - **Clear shader cache** button in Advanced (asks first, shows the size, refuses while the game runs): it empties `_PipelineCache`, the same folder as RecompLauncher's Shader cache → Clear.
