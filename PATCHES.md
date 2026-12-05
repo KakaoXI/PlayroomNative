@@ -14,6 +14,7 @@ replace, and the dump itself is never modified.
 | `timestep_getter` | `0x1b4b930` | `c5 fb 10 05 …` → `c5 fa 5a 05 …` | the 1/fps getter returns `(double)dt` | tested |
 | `nan_assert_continue` | `0x19097f0` | `cd 41` → `66 90` | continue after the `!pos.IsNan()` assert's debugger break at this one site | tested; superseded by `silence_asserts` |
 | `silence_asserts` | `0x1b3dd20` | `55 48 89 e5` → `31 c0 c3 90` | the assert reporter returns 0: no assert output and no debugger break at any of the 11,056 assert sites | tested |
+| `vipbot_release_status` | `0xa79ba0` | `55 48 89 e5` → `b0 01 c3 90` | the special bots' release check (2024 update) always answers "released"; offline only Sony's online lookup could set it. The bots still need the PS5 artifact | tested 2026-12-05 (bots, portal, trophies) |
 
 "Tested" means used in the preliminary play sessions of 2026-11-28 (CPU Plaza, GPU Jungle, a Cooling Springs save);
 it is not a full-game verification.

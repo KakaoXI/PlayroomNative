@@ -53,3 +53,18 @@ va          = 0x1b3dd20
 expected    = "554889e5"
 value       = "31c0c390"
 description = "assert reporter: xor eax,eax; ret (no assert output, no debugger break)"
+
+# Special Bots (2024 update, trophies 46-50). Two checks keep them away:
+# 1. 0xa79ba0 asks whether the update's month (1-4 = May-August 2024) has been released. It reads the save's
+#    "PreInstall/Common" values ArmadilloFeatureRegionLock and ArmadilloUnlockPhase, which only the game's online
+#    lookup (0x3284c0 through the NP web API, copied into the save by 0x327860) ever sets, so offline the answer is no.
+# 2. 0xa7a870 also needs the PS5 artifact (given at the end of the game); this patch leaves that check alone.
+# All four bots were released worldwide in 2024, so check 1 now always says yes. With the PS5 artifact, the Labo
+# then announces the bots (0x9e0020) and each one appears in its level until it is rescued.
+[[patch]]
+name        = "vipbot_release_status"
+target      = "eboot.elf"
+va          = 0xa79ba0
+expected    = "554889e5"
+value       = "b001c390"
+description = "special bot release check: mov al,1; ret (all four months released)"
