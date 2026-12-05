@@ -38,6 +38,7 @@ namespace PlayroomNative
             new[] { "resolution", "auto" },          // auto | <width>x<height>     -> APS5_OUTPUT_RESOLUTION
             new[] { "window", "windowed" },          // windowed | fullscreen | borderless -> ANYPS5_FULLSCREEN
             new[] { "fpsLimit", "0" },               // 0 (none) | 30 | 60 | ...     -> ANYPS5_FPS_LIMIT
+            new[] { "timestep", "realtime" },        // realtime | fixed: game steps of 1/60 s as on PS5, at 60 FPS (game patch)
             new[] { "presentMode", "Mailbox" },      // Mailbox | Fifo (VSync) | Immediate -> KYTY_PRESENT_MODE
             new[] { "upscaleType", "original" },
             new[] { "dlssMode", "quality" },
@@ -121,6 +122,10 @@ namespace PlayroomNative
                 return aspect == "16:10" || aspect == "21:9" || aspect == "21:10" ? aspect : "16:9";
             }
         }
+
+        // "fixed": the game moves 1/60 s every frame, as on the PS5, at a frame rate held to 60 (the timestep_* patches
+        // of PPSA01325.toml left out). "realtime": each frame moves by the time it took, at any frame rate.
+        public bool FixedTimestep { get { return string.Equals(this["timestep"].Trim(), "fixed", StringComparison.OrdinalIgnoreCase); } }
 
         // Name of the game patch file Source\patches\PPSA01325-aspect-<key>.toml, or null at 16:9 (no patch).
         public string AspectKey { get { return Aspect == "16:9" ? null : Aspect.Replace(':', 'x'); } }
@@ -263,7 +268,9 @@ namespace PlayroomNative
             if (!env.ContainsKey("ANYPS5_FULLSCREEN") && System.Environment.GetEnvironmentVariable("RECOMPLAUNCHER_MODE") == "bigpicture")
                 env["ANYPS5_FULLSCREEN"] = "1";
             double fps;
-            if (double.TryParse(settings["fpsLimit"], NumberStyles.Float, CultureInfo.InvariantCulture, out fps) && fps >= 0.5)
+            // Fixed game steps of 1/60 s run in real time only at 60 frames per second.
+            if (settings.FixedTimestep) env["ANYPS5_FPS_LIMIT"] = "60";
+            else if (double.TryParse(settings["fpsLimit"], NumberStyles.Float, CultureInfo.InvariantCulture, out fps) && fps >= 0.5)
                 env["ANYPS5_FPS_LIMIT"] = fps.ToString(CultureInfo.InvariantCulture);
             var present = settings["presentMode"].Trim();
             foreach (var mode in new[] { "Mailbox", "Fifo", "Immediate" })
@@ -474,6 +481,10 @@ namespace PlayroomNative
             {
                 try
                 {
+                    if (HostCpu.TooOld)
+                        Console.Error.WriteLine(HostCpu.Name + " lacks AVX2 and other instructions of the PS5's processor (FMA, BMI1, BMI2, LZCNT, MOVBE), which the game runs directly: it will close at once. Needed: Intel 4th generation Core (Haswell) or newer, or AMD Ryzen.");
+                    if (HostCpu.SteamInputHidesPlayStationPads)
+                        Console.WriteLine("Steam Input is on: PlayStation controllers reach the game as Steam's virtual controller, without motion sensor or touchpad. To use them directly, turn Steam Input off for this game in Steam (Properties > Controller).");
                     var withoutMesh = GraphicsCards.WithoutMeshShaders(settings["gpu"]);
                     if (withoutMesh.Count != 0)
                         Console.Error.WriteLine(string.Join(" / ", withoutMesh) + " has no mesh shaders, which the engine needs: the game will most likely close at once. Supported: NVIDIA GTX 16 series or RTX, AMD RX 6000 or newer, Intel Arc.");

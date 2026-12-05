@@ -186,14 +186,43 @@ namespace PlayroomNative
             return folder;
         }
 
+        // The patch file without the [[patch]] entries whose name starts with the prefix. An entry runs from its
+        // [[patch]] line to the next [[patch]] line or comment line; comments always stay (they change nothing).
+        public static string WithoutPatches(string toml, string namePrefix)
+        {
+            var kept = new StringBuilder();
+            var entry = new StringBuilder();
+            bool inEntry = false, drop = false;
+            foreach (var line in toml.Replace("\r\n", "\n").Split('\n'))
+            {
+                var trimmed = line.Trim();
+                if (trimmed == "[[patch]]" || trimmed.StartsWith("#", StringComparison.Ordinal))
+                {
+                    if (inEntry && !drop) kept.Append(entry);
+                    entry.Clear();
+                    drop = false;
+                    inEntry = trimmed == "[[patch]]";
+                }
+                if (!inEntry) { kept.Append(line).Append('\n'); continue; }
+                var name = System.Text.RegularExpressions.Regex.Match(trimmed, "^name\\s*=\\s*\"([^\"]*)\"");
+                if (name.Success && name.Groups[1].Value.StartsWith(namePrefix, StringComparison.Ordinal)) drop = true;
+                entry.Append(line).Append('\n');
+            }
+            if (inEntry && !drop) kept.Append(entry);
+            return kept.ToString();
+        }
+
         // The game executable for the settings: the converted one, or a variant relinked with the extra game patches
-        // the settings need (the DLSS scene size for a mode, the camera aspect ratio), made once and reused.
+        // the settings need (the DLSS scene size for a mode, the camera aspect ratio, the fixed timestep), made once
+        // and reused.
         public static string Executable(Settings settings)
         {
             var mode = settings.UpscaleType == "dlss" ? settings.DlssMode : null;
             var aspect = settings.AspectKey;
-            if (mode == null && aspect == null) return Game.Exe;
-            var variant = string.Join("-", new[] { mode != null ? "dlss-" + mode : null, aspect != null ? "aspect-" + aspect : null }.Where(part => part != null));
+            var fixedStep = settings.FixedTimestep;
+            if (mode == null && aspect == null && !fixedStep) return Game.Exe;
+            var variant = string.Join("-", new[] { mode != null ? "dlss-" + mode : null, aspect != null ? "aspect-" + aspect : null,
+                fixedStep ? "fixed60" : null }.Where(part => part != null));
             var packaged = NativePrepare.Available;
             var relinker = packaged ? Path.Combine(NativePrepare.RuntimeDir, "relinker.exe") :
                 Path.Combine(Game.Root, "Build", "anykyty", "core", "relinker", "relinker.exe");
@@ -214,7 +243,9 @@ namespace PlayroomNative
             var stamp = Path.Combine(work, variant + ".stamp");
             using (NativePrepare.OpenConversionLock())
             {
-                var patches = File.ReadAllText(basePatch) + "\n" + string.Join("\n", extraPatches.Select(path => File.ReadAllText(path)));
+                var baseText = File.ReadAllText(basePatch);
+                if (fixedStep) baseText = WithoutPatches(baseText, "timestep_");
+                var patches = baseText + "\n" + string.Join("\n", extraPatches.Select(path => File.ReadAllText(path)));
                 string fingerprint;
                 using (var sha = SHA256.Create())
                 using (var input = File.OpenRead(eboot))

@@ -59,7 +59,7 @@ namespace PlayroomNative
         int tipIndex, tipSlideStep;
         const int TipCount = 15;
         Button play, convert, savesButton, logsButton, folderButton, zarButton, fullscreenButton;
-        ComboBox resolution, aspect, window, fps, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
+        ComboBox resolution, aspect, window, fps, timestep, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
             touchKey, uiLanguage, memoryMode;
         CheckBox hdr, stretch, touchpad, record, compileNotice, trophyNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt, invertCameraX, invertCameraY;
         NumericUpDown sensitivity, gyroScale, tiltDegrees;
@@ -72,6 +72,7 @@ namespace PlayroomNative
             new[] { "16:9", "16:9" }, new[] { "16:10", "16:10" }, new[] { "21:9", "21:9" }, new[] { "21:10", "21:10" } };
         static readonly string[][] Windows = { new[] { "windowed", "win.windowed" }, new[] { "fullscreen", "win.fullscreen" }, new[] { "borderless", "win.borderless" } };
         static readonly string[][] FpsLimits = { new[] { "0", "fps.none" }, new[] { "60", "60 FPS" }, new[] { "30", "fps.30" } };
+        static readonly string[][] Timesteps = { new[] { "realtime", "ts.realtime" }, new[] { "fixed", "ts.fixed" } };
         static readonly string[][] PresentModes = { new[] { "Mailbox", "vsync.off" }, new[] { "Fifo", "vsync.on" }, new[] { "Immediate", "vsync.tear" } };
         static readonly string[][] UpscaleTypes = { new[] { "original", "up.original" }, new[] { "dlss", "NVIDIA DLSS" } };
         static readonly string[][] DlssModes = {
@@ -372,6 +373,8 @@ namespace PlayroomNative
             if (GraphicsCards.DlssCapable(settings["gpu"])) lines.Add(L.S("home.dlssOk"));
             else lines.Add(L.S("home.noDlss"));
             var withoutMesh = GraphicsCards.WithoutMeshShaders(settings["gpu"]);
+            if (HostCpu.TooOld) lines.Insert(0, L.F("home.oldCpu", HostCpu.Name));
+            if (HostCpu.SteamInputHidesPlayStationPads) lines.Add(L.S("home.steamInput"));
             if (withoutMesh.Count != 0) lines.Insert(1, L.F("home.noMesh", string.Join(" / ", withoutMesh)));
             else if (GraphicsCards.SoftwareRayTracing(settings["gpu"])) lines.Add(L.S("home.gtx"));
             try
@@ -428,6 +431,11 @@ namespace PlayroomNative
             Row(page, ref y, "g.window", window, 300, "g.window.d");
             fps = Choice(FpsLimits, "fpsLimit", false);
             Row(page, ref y, "g.fps", fps, 300, "g.fps.d");
+            timestep = Choice(Timesteps, "timestep", false);
+            Row(page, ref y, "g.timestep", timestep, 300, "g.timestep.d");
+            // Fixed game steps need 60 frames per second: the frame rate limit does not apply then.
+            timestep.SelectedIndexChanged += delegate { fps.Enabled = ChoiceValue(timestep) != "fixed"; };
+            fps.Enabled = ChoiceValue(timestep) != "fixed";
             present = Choice(PresentModes, "presentMode", false);
             Row(page, ref y, "g.vsync", present, 300, null);
             upscaleType = Choice(UpscaleTypes, "upscaleType", false);
@@ -1001,6 +1009,7 @@ namespace PlayroomNative
             settings["aspect"] = ChoiceValue(aspect);
             settings["window"] = ChoiceValue(window);
             settings["fpsLimit"] = ChoiceValue(fps);
+            settings["timestep"] = ChoiceValue(timestep);
             settings["presentMode"] = ChoiceValue(present);
             settings["upscaleType"] = ChoiceValue(upscaleType);
             settings["dlssMode"] = ChoiceValue(dlssMode);
@@ -1139,6 +1148,10 @@ namespace PlayroomNative
         {
             Collect();
             SaveSettings(false);
+            // A processor without the PS5's instructions stops the game at once (HostCpu.TooOld): say so first.
+            if (HostCpu.TooOld &&
+                MessageBox.Show(this, L.F("play.oldCpu", HostCpu.Name), Text, MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
+                return;
             // A graphics card without mesh shaders closes the game at once (GraphicsCards.MeshShaders): say so first.
             var withoutMesh = GraphicsCards.WithoutMeshShaders(settings["gpu"]);
             if (withoutMesh.Count != 0 &&

@@ -82,6 +82,17 @@
       "defaults": { "fpsLimit": "0" }
     },
     {
+      "id": "timestep",
+      "label": "Game timing",
+      "help": "Like PS5: the game moves in steps of 1/60 s at 60 FPS, as on the console (the frame rate limit does not apply). Try it if Astro falls through floors, overshoots jumps or slides off moving platforms. Below 60 FPS the game slows down. Best on a 60 or 120 Hz display.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Real time (any frame rate)", "set": { "timestep": "realtime" } },
+        { "label": "Like PS5 (fixed 60 FPS)", "set": { "timestep": "fixed" } }
+      ],
+      "defaults": { "timestep": "realtime" }
+    },
+    {
       "id": "vsync",
       "label": "VSync",
       "help": "On removes tearing and adds a little input delay.",

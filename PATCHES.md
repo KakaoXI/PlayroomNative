@@ -26,6 +26,12 @@ rate" by yugendren ([Kestrel](https://github.com/Yugendren/Kestrel/blob/a4631994
 GPL-2.0); the upper bound of a step was lowered from 1/10 s to 1/30 s. Below 30 fps the game slows down slightly
 instead of taking very large physics steps.
 
+Some physics depends on the step size, not only on the elapsed time: players reported the frog suit dropped by the leaf
+streams, rolling-ball jumps going too far, falls through the floor in the first dinosaur fight and through the raised
+floor of CPU Plaza, changing with the frame rate. The launcher's **Game timing → Like PS5** relinks a variant without
+the three `timestep_*` entries (`AstroPlayroom-…fixed60.exe`) and holds the frame rate at 60, so every step is 1/60 s
+as on the console.
+
 `timestep_cave` lives in the zero tail of the text segment (`0x1f36b00`–`0x1f38000`), which
 `Tools/prepare_eboot.py` (or its C# port in the launcher) makes file-backed in the build copy of `eboot.elf` before
 relinking.

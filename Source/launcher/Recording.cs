@@ -67,7 +67,7 @@ namespace PlayroomNative
                 text.AppendLine(line);
             text.AppendLine();
             text.AppendLine("[settings]");
-            foreach (var key in new[] { "resolution", "window", "upscaleType", "dlssMode", "frameGeneration", "presentMode", "fpsLimit", "memoryMode", "nativeRt", "hdr", "pipelines" })
+            foreach (var key in new[] { "resolution", "window", "upscaleType", "dlssMode", "frameGeneration", "presentMode", "fpsLimit", "timestep", "memoryMode", "nativeRt", "hdr", "pipelines" })
                 if (settings.Values.ContainsKey(key)) text.AppendLine(key + ": " + settings[key]);
             text.AppendLine();
             text.AppendLine("[frames]");
