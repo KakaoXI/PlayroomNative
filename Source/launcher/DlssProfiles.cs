@@ -217,7 +217,8 @@ namespace PlayroomNative
         // and reused.
         public static string Executable(Settings settings)
         {
-            var mode = settings.UpscaleType == "dlss" ? settings.DlssMode : null;
+            // The same scene size patches serve DLSS and the render scale without DLSS (same game file).
+            var mode = settings.SceneMode;
             var aspect = settings.AspectKey;
             var fixedStep = settings.FixedTimestep;
             if (mode == null && aspect == null && !fixedStep) return Game.Exe;

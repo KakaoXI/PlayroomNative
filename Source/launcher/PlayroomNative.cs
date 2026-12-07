@@ -42,6 +42,7 @@ namespace PlayroomNative
             new[] { "presentMode", "Mailbox" },      // Mailbox | Fifo (VSync) | Immediate -> KYTY_PRESENT_MODE
             new[] { "upscaleType", "original" },
             new[] { "dlssMode", "quality" },
+            new[] { "renderScale", "native" },       // native | quality | balanced | performance | ultra-performance (without DLSS)
             new[] { "frameGeneration", "off" },
             new[] { "upscale", "off" },              // off | fsr | cmaa2 | rcas     -> ANYPS5_UPSCALE
             new[] { "hdr", "0" },                    // 0 | 1                        -> KYTY_HDR
@@ -109,7 +110,7 @@ namespace PlayroomNative
 
         public string UpscaleType
         {
-            // DLSS only on an NVIDIA RTX card: elsewhere its lower scene size would stay without the upscaler.
+            // DLSS only on an NVIDIA RTX card; other cards can still lower the scene size with the render scale.
             get { return string.Equals(this["upscaleType"].Trim(), "dlss", StringComparison.OrdinalIgnoreCase) && GraphicsCards.DlssCapable(this["gpu"]) ? "dlss" : "original"; }
         }
 
@@ -144,6 +145,20 @@ namespace PlayroomNative
                 }
             }
         }
+
+        // Without DLSS: the scene size of a DLSS mode, with the game's own final pass stretching the scene to the full
+        // image (lighter for cards without DLSS, softer image). Null at "native".
+        public string RenderScale
+        {
+            get
+            {
+                var scale = this["renderScale"].Trim().ToLowerInvariant();
+                return scale == "quality" || scale == "balanced" || scale == "performance" || scale == "ultra-performance" ? scale : null;
+            }
+        }
+
+        // The scene size patch the game needs: the DLSS mode with DLSS, else the render scale (null: none).
+        public string SceneMode { get { return UpscaleType == "dlss" ? DlssMode : RenderScale; } }
 
         public string DlssMode
         {

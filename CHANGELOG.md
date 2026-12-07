@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.3.11-preview — 2026-12-07
+
+- **Render scale for cards without DLSS** (Graphics → Render scale; RecompLauncher: Render scale). The game always draws its scene at 3840x2160 (it passes its UHD mode as a constant, 0x17665a9 and 0x17665de; its 1920x1080 HD branch is never used), so a GTX 1660 Super ran levels at 15-25 FPS, limited by the graphics card. With *Game Original*, the render scale applies the scene size patches of a DLSS mode (`PPSA01325-dlss-<mode>.toml`, the same game file as that DLSS mode) without DLSS: the game's own final pass stretches the smaller scene to the full image. Native (100%), Quality (67%, 2560x1440), Balanced (58%), Performance (50%, 1920x1080), Ultra Performance (33%, 1280x720). A 25% level (960x540) was tried and left out: the game's TAA jitter, one scene pixel per frame, made the whole picture shake at that size. Tested at 50% and 33% on an RTX 5080: full image, softer picture, stable.
+
 ## v0.3.10-preview — 2026-12-05
 
 v0.3.9-preview was not released: its changes come with this version.

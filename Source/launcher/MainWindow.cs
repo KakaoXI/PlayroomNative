@@ -59,7 +59,7 @@ namespace PlayroomNative
         int tipIndex, tipSlideStep;
         const int TipCount = 15;
         Button play, convert, savesButton, logsButton, folderButton, zarButton, fullscreenButton;
-        ComboBox resolution, aspect, window, fps, timestep, present, upscaleType, dlssMode, outputFilter, pipelines, language, overlay, microphone,
+        ComboBox resolution, aspect, window, fps, timestep, present, upscaleType, dlssMode, renderScale, outputFilter, pipelines, language, overlay, microphone,
             touchKey, uiLanguage, memoryMode;
         CheckBox hdr, stretch, touchpad, record, compileNotice, trophyNotice, mouseGyro, stickGyro, padAutoAssign, nativeRt, invertCameraX, invertCameraY;
         NumericUpDown sensitivity, gyroScale, tiltDegrees;
@@ -78,6 +78,9 @@ namespace PlayroomNative
         static readonly string[][] DlssModes = {
             new[] { "quality", "Quality" }, new[] { "balanced", "Balanced" }, new[] { "performance", "Performance" },
             new[] { "ultra-performance", "Ultra Performance" } };
+        static readonly string[][] RenderScales = {
+            new[] { "native", "rs.native" }, new[] { "quality", "rs.quality" }, new[] { "balanced", "rs.balanced" },
+            new[] { "performance", "rs.performance" }, new[] { "ultra-performance", "rs.ultra" } };
         static readonly string[][] OutputFilters = { new[] { "off", "filter.off" }, new[] { "fsr", "filter.fsr" }, new[] { "cmaa2", "filter.cmaa2" }, new[] { "rcas", "filter.rcas" } };
         static readonly string[][] MemoryModes = { new[] { "auto", "a.memory.auto" }, new[] { "performance", "a.memory.performance" }, new[] { "saving", "a.memory.saving" } };
         static readonly string[][] PipelineModes = { new[] { "default", "a.shaders.default" }, new[] { "2", "a.shaders.fewer" }, new[] { "0", "a.shaders.wait" } };
@@ -442,6 +445,8 @@ namespace PlayroomNative
             Row(page, ref y, "g.upscale", upscaleType, 300, null);
             dlssMode = Choice(DlssModes, "dlssMode", false);
             Row(page, ref y, "g.dlssMode", dlssMode, 300, null);
+            renderScale = Choice(RenderScales, "renderScale", false);
+            Row(page, ref y, "g.renderScale", renderScale, 300, "g.renderScale.d");
             var dlssCapable = GraphicsCards.DlssCapable(settings["gpu"]);
             if (!dlssCapable)
             {
@@ -453,7 +458,8 @@ namespace PlayroomNative
                 y += notice.PreferredHeight + 18;
             }
             dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss";
-            upscaleType.SelectedIndexChanged += delegate { dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss"; };
+            renderScale.Enabled = !dlssMode.Enabled;
+            upscaleType.SelectedIndexChanged += delegate { dlssMode.Enabled = ChoiceValue(upscaleType) == "dlss"; renderScale.Enabled = !dlssMode.Enabled; };
             if (dlssCapable && NvidiaIndicator.On())
             {
                 var hide = FlatButton(L.S("g.indicator"), AccentDark);
@@ -1013,6 +1019,7 @@ namespace PlayroomNative
             settings["presentMode"] = ChoiceValue(present);
             settings["upscaleType"] = ChoiceValue(upscaleType);
             settings["dlssMode"] = ChoiceValue(dlssMode);
+            settings["renderScale"] = ChoiceValue(renderScale);
             settings["upscale"] = ChoiceValue(outputFilter);
             settings["hdr"] = hdr.Checked ? "1" : "0";
             settings["stretch"] = stretch.Checked ? "1" : "0";

@@ -128,6 +128,20 @@
       "defaults": { "dlssMode": "quality" }
     },
     {
+      "id": "renderScale",
+      "label": "Render scale (without DLSS)",
+      "help": "With Game Original: the game draws its scene smaller and stretches it to the full image. Much lighter for cards without DLSS (GTX, AMD, Intel) that cannot keep 60 FPS; the picture gets softer. Pairs well with the AMD FSR 1 output filter.",
+      "group": "Graphics",
+      "choices": [
+        { "label": "Native (100%)", "set": { "renderScale": "native" } },
+        { "label": "Quality (67%)", "set": { "renderScale": "quality" } },
+        { "label": "Balanced (58%)", "set": { "renderScale": "balanced" } },
+        { "label": "Performance (50%)", "set": { "renderScale": "performance" } },
+        { "label": "Ultra Performance (33%)", "set": { "renderScale": "ultra-performance" } }
+      ],
+      "defaults": { "renderScale": "native" }
+    },
+    {
       "id": "upscale",
       "label": "Output filter",
       "help": "Presentation filter for when the window is larger than the game's image.",
