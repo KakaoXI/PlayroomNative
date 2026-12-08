@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.3.12-preview — 2026-12-08
 
 - **Japanese, Chinese and Korean fonts.** A game set to one of these languages stopped at start-up: the game opens the console's CJK system font set, the package had no substitute for it (`sceFontOpenFontSet … file=(none)`), and the game then asserts on its text texture (`nativeTex.IsValid()`, `GfxSceneDynamicTexture.cpp`). The package now carries the Noto Sans CJK collections (`NotoSansCJK-{Light,Regular,Medium,Bold}.ttc`, about 76 MB, SIL OFL 1.1, notofonts/noto-cjk at a pinned commit, checked by SHA-256 in `Tools/get_fonts.ps1`), and the conversion copies `.ttc` files into `anyps5-fonts` beside the `.ttf` ones.
 - **Hardware ray tracing is off by default on AMD Radeon cards.** On an RX 6600 the AMD driver failed to create a ray tracing compute pipeline (`vkCreateComputePipelines: ErrorUnknown`) and the game stopped at start; with ray tracing computed in the game's shaders it starts. The default setting (`nativeRt` = `1`, "Auto") now keeps native ray tracing on for NVIDIA RTX and Intel Arc and off for AMD Radeon; ticking the box on an AMD card stores `on` and turns it on there too. RecompLauncher: Hardware ray tracing → Auto / On / Off.
