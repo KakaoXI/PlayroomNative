@@ -118,7 +118,7 @@ settings live in `PlayroomNative.settings.json` beside it, a JSON file you can a
 | Play | **Play**, dump folder or `.zar`, Convert / Update, Saves, Logs, your graphics card and what it can do (DLSS, GTX mode), Xbox controller tips |
 | Graphics | resolution (follow the display, 1080p, 1440p, 4K or any `WIDTHxHEIGHT`), aspect ratio (16:9, 16:10, 21:9, 21:10), window / fullscreen / borderless, frame-rate limit, VSync, upscale type (game TAA or DLSS on NVIDIA RTX), DLSS mode, output filter (FSR 1, CMAA2, sharpening), HDR, stretch, NVIDIA DLSS indicator switch |
 | Controls | Xbox / other pads (Back + sticks for tilt and touchpad), player 1 = last used controller, adaptive trigger strength, vibration and Xbox pad haptics (sliders), tilt angle, microphone, mouse camera speed, touchpad swipe with the mouse (free cursor, or a held key), mouse tilt and its strength |
-| Advanced | game language, performance overlay, shader-compiling mode, GPU, hardware ray tracing (kept off on GTX 16 cards), "Compiling shaders" notice, frame-time recording |
+| Advanced | game language, performance overlay, shader-compiling mode, GPU, hardware ray tracing (kept off on GTX 16 cards, off by default on AMD Radeon), "Compiling shaders" notice, frame-time recording |
 | About | version, credits, links |
 
 Command line and every option: [BUILD.md](BUILD.md#launcher-playroomnativeexe) (`--page <section>` opens a section).

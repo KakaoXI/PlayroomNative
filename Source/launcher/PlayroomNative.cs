@@ -48,7 +48,7 @@ namespace PlayroomNative
             new[] { "hdr", "0" },                    // 0 | 1                        -> KYTY_HDR
             new[] { "stretch", "0" },                // 0 | 1                        -> KYTY_STRETCH
             new[] { "aspect", "16:9" },              // 16:9 | 16:10 | 21:9 | 21:10 -> game patch, KYTY_STRETCH, PLAYROOM_HUD_ASPECT
-            new[] { "memoryMode", "performance" },   // auto | performance | saving  -> KYTY_DIRECT_MEMORY_PAGES=demand when saving (auto: 16 GB PCs)
+            new[] { "memoryMode", "auto" },          // auto | performance | saving  -> KYTY_DIRECT_MEMORY_PAGES=demand when saving (auto: PCs with 20 GB or less)
             new[] { "pipelines", "default" },        // default | 0 | 1 | 2          -> KYTY_ASYNC_PIPELINES
             new[] { "gpu", "" },                     // part of a GPU name, empty = automatic -> ANYPS5_GPU
             new[] { "mouseSensitivity", "4" },       // 0.1 .. 10, written into the keyboard/mouse profile
@@ -65,7 +65,7 @@ namespace PlayroomNative
             new[] { "padAutoAssign", "1" },
             new[] { "invertCameraX", "0" },          // 1: right stick camera inverted horizontally -> ANYPS5_INVERT_CAMERA_X
             new[] { "invertCameraY", "0" },          // 1: right stick camera inverted vertically   -> ANYPS5_INVERT_CAMERA_Y          // 1: the controller last connected or used is player 1 -> ANYPS5_PAD_AUTO_ASSIGN
-            new[] { "nativeRt", "1" },               // 0: ray tracing emulated in shaders, not on RT cores -> KYTY_NATIVE_RT
+            new[] { "nativeRt", "1" },               // 1: on except on AMD Radeon | on: on everywhere | 0: emulated in shaders -> KYTY_NATIVE_RT
             new[] { "language", "auto" },            // auto | console language number -> ANYPS5_LANGUAGE
             new[] { "overlay", "0" },                // 0 | 1 | 2                    -> ANYPS5_OVERLAY
             new[] { "compileNotice", "1" },          // 0 hides the in-game "Compiling shaders" box -> ANYPS5_COMPILE_NOTICE
@@ -331,7 +331,9 @@ namespace PlayroomNative
             if (settings["padAutoAssign"] == "0") env["ANYPS5_PAD_AUTO_ASSIGN"] = "0";
             if (settings["invertCameraX"] == "1") env["ANYPS5_INVERT_CAMERA_X"] = "1";
             if (settings["invertCameraY"] == "1") env["ANYPS5_INVERT_CAMERA_Y"] = "1";
-            if (settings["nativeRt"] == "0" || GraphicsCards.SoftwareRayTracing(settings["gpu"])) env["KYTY_NATIVE_RT"] = "0";
+            var nativeRt = settings["nativeRt"].Trim().ToLowerInvariant();
+            if (nativeRt == "0" || GraphicsCards.SoftwareRayTracing(settings["gpu"]) || (nativeRt != "on" && GraphicsCards.AmdRayTracing(settings["gpu"])))
+                env["KYTY_NATIVE_RT"] = "0";
             var language = settings["language"].Trim().ToLowerInvariant();
             int languageNumber;
             if (language == "auto") env["ANYPS5_LANGUAGE"] = "auto";

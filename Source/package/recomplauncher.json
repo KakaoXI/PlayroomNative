@@ -175,7 +175,7 @@
         { "label": "Performance", "set": { "memoryMode": "performance" } },
         { "label": "Saving (16 GB PCs)", "set": { "memoryMode": "saving" } }
       ],
-      "defaults": { "memoryMode": "performance" }
+      "defaults": { "memoryMode": "auto" }
     },
     {
       "id": "invertcameray",
@@ -402,10 +402,11 @@
     {
       "id": "nativert",
       "label": "Hardware ray tracing",
-      "help": "Off computes the game's ray tracing in shaders on any card. Try it off if reflections look wrong or the game is unstable.",
+      "help": "Off computes the game's ray tracing in shaders on any card. Try it off if reflections look wrong or the game is unstable. Auto keeps it off on AMD Radeon cards, where the driver can stop the game at start.",
       "group": "Advanced",
       "choices": [
-        { "label": "On (when the card has it)", "set": { "nativeRt": "1" } },
+        { "label": "Auto (on, off on AMD Radeon)", "set": { "nativeRt": "1" } },
+        { "label": "On (when the card has it)", "set": { "nativeRt": "on" } },
         { "label": "Off", "set": { "nativeRt": "0" } }
       ],
       "defaults": { "nativeRt": "1" }

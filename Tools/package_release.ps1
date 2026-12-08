@@ -97,6 +97,7 @@ MinGW-w64 runtime DLLs (libgcc_s_seh-1.dll, libstdc++-6.dll, libwinpthread-1.dll
   https://github.com/brechtsanders/winlibs_mingw/releases/tag/15.2.0posix-14.0.0-ucrt-r7
 
 Noto Sans fonts: https://github.com/notofonts/notofonts.github.io (commit 4dba672c5e3c703bc97966db0f39995bc5d43b5f), SIL OFL 1.1.
+Noto Sans CJK fonts: https://github.com/notofonts/noto-cjk (commit f8d157532fbfaeda587e826d4cd5b21a49186f7c), SIL OFL 1.1.
 
 License texts: the licenses folder.
 "@ | Set-Content "$stage\SOURCE.txt" -Encoding UTF8

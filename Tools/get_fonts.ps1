@@ -1,12 +1,14 @@
 <#
 .SYNOPSIS
   Download the Noto Sans substitutes for the console's system fonts (SIL Open Font License 1.1) into a folder,
-  from notofonts/notofonts.github.io at a pinned commit, checking each file's SHA-256. Files already there with the
+  from notofonts/notofonts.github.io and, for Japanese, Chinese and Korean, notofonts/noto-cjk (Sans OTC files, about
+  76 MB), each at a pinned commit, checking each file's SHA-256. Files already there with the
   right digest are kept. Used by install.ps1, Tools\package_release.ps1 and the release workflow.
 #>
 param([Parameter(Mandatory)][string]$Destination)
 $ErrorActionPreference = 'Stop'
 $FontCommit = '4dba672c5e3c703bc97966db0f39995bc5d43b5f'   # notofonts/notofonts.github.io, 2025-10-16
+$CjkCommit  = 'f8d157532fbfaeda587e826d4cd5b21a49186f7c'   # notofonts/noto-cjk, 2024-09-19
 $Fonts = [ordered]@{
     'NotoSans-Light.ttf'          = 'ca1cf4f5ae2949be8f65fbdd1c3915be2037c12e6532b202b932c5d9a4414a9d'
     'NotoSans-Regular.ttf'        = 'f5f552c8c5edb61fe6efb824baf4d4de47b1a8689ab4925ff43f7bd6a4ebece5'
@@ -24,6 +26,11 @@ $Fonts = [ordered]@{
     'NotoSansThai-Regular.ttf'    = '2101faa471942570d506a394df7da555d15246c7814c7522c63d4fa85b0d8d88'
     'NotoSansThai-Medium.ttf'     = 'c985a1b03881f1b82777b2e6ead45f9233a32871430140d9c5444dbbfa41e38a'
     'NotoSansThai-Bold.ttf'       = 'dd99014fba00806b1d8da54afa978b37149b950b56c6b44b5e0b5c5dcd78f245'
+    # Japanese, Chinese and Korean: a game in one of these languages stops at start-up without them.
+    'NotoSansCJK-Light.ttc'       = '872def437cf8b9c41bf1736da891e34a8c25b764c0c4a51418d3745570660f42'
+    'NotoSansCJK-Regular.ttc'     = 'b76b0433203017ca80401b2ee0dd69350349871c4b19d504c34dbdd80541690a'
+    'NotoSansCJK-Medium.ttc'      = '197d5e1e019faca33a4d55931c7d68b8056f3b97cb862049f5cb8de9efdfb8ce'
+    'NotoSansCJK-Bold.ttc'        = 'faa5f3656a78b2e2d450d27fe8382c778bc2b6bb5ea29c986664a6a435056ceb'
 }
 New-Item -ItemType Directory -Force $Destination | Out-Null
 $fetched = 0
@@ -31,7 +38,8 @@ foreach ($name in $Fonts.Keys) {
     $path = Join-Path $Destination $name
     if ((Test-Path $path) -and (Get-FileHash $path -Algorithm SHA256).Hash.ToLowerInvariant() -eq $Fonts[$name]) { continue }
     $family = $name.Split('-')[0]
-    $url = "https://raw.githubusercontent.com/notofonts/notofonts.github.io/$FontCommit/fonts/$family/full/ttf/$name"
+    $url = if ($name -like '*.ttc') { "https://raw.githubusercontent.com/notofonts/noto-cjk/$CjkCommit/Sans/OTC/$name" }
+           else { "https://raw.githubusercontent.com/notofonts/notofonts.github.io/$FontCommit/fonts/$family/full/ttf/$name" }
     & curl.exe -sSfL --retry 3 -o "$path.part" $url
     if ($LASTEXITCODE -ne 0) { throw "download failed: $url" }
     if ((Get-FileHash "$path.part" -Algorithm SHA256).Hash.ToLowerInvariant() -ne $Fonts[$name]) {

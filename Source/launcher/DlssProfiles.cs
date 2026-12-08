@@ -99,6 +99,21 @@ namespace PlayroomNative
             return gtx;
         }
 
+        // The game runs on an AMD Radeon card (the chosen one, or no RTX/Arc card beside it). Native ray tracing is off
+        // there unless the player turns it on: the AMD driver failed to create a ray tracing compute pipeline on an
+        // RX 6600 (vkCreateComputePipelines ErrorUnknown), and the shader path works on every card.
+        public static bool AmdRayTracing(string chosen)
+        {
+            bool radeon = false;
+            foreach (var name in Names())
+            {
+                if (!string.IsNullOrWhiteSpace(chosen) && name.IndexOf(chosen.Trim(), StringComparison.OrdinalIgnoreCase) < 0) continue;
+                if (name.IndexOf("RTX", StringComparison.OrdinalIgnoreCase) >= 0 || name.IndexOf("Arc", StringComparison.Ordinal) >= 0) return false;
+                if (name.IndexOf("Radeon", StringComparison.OrdinalIgnoreCase) >= 0) radeon = true;
+            }
+            return radeon;
+        }
+
         // DLSS needs an NVIDIA RTX card; with a GPU chosen in the settings ("gpu", part of its name), that card.
         public static bool DlssCapable(string chosen)
         {

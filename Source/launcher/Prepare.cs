@@ -248,7 +248,10 @@ namespace PlayroomNative
                 File.Copy(Path.Combine(RuntimeDir, "input", Game.InputProfile), Path.Combine(output, Game.InputProfile), true);
                 var fonts = Path.Combine(output, "anyps5-fonts");
                 Directory.CreateDirectory(fonts);
-                foreach (var font in Directory.GetFiles(Path.Combine(RuntimeDir, "fonts"), "*.ttf")) CopyIfChanged(font, Path.Combine(fonts, Path.GetFileName(font)));
+                // .ttc: the Noto Sans CJK collections (Japanese, Chinese, Korean).
+                foreach (var font in Directory.GetFiles(Path.Combine(RuntimeDir, "fonts")))
+                    if (font.EndsWith(".ttf", StringComparison.OrdinalIgnoreCase) || font.EndsWith(".ttc", StringComparison.OrdinalIgnoreCase))
+                        CopyIfChanged(font, Path.Combine(fonts, Path.GetFileName(font)));
                 if (!File.Exists(Game.Exe)) { log("The relinker did not write AstroPlayroom.exe."); return 1; }
                 File.WriteAllText(StampPath, RuntimeFingerprint(), new UTF8Encoding(false));
                 report(1.0, "Ready");

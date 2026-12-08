@@ -112,7 +112,9 @@ Each game patch is checked against the original bytes; a mismatch (another game 
 The game opens the console's system font sets and stops at boot without them. Put the Noto Sans substitutes
 (SIL Open Font License, from [notofonts](https://github.com/notofonts/latin-greek-cyrillic/releases)) in
 `Output\anykyty\anyps5-fonts\`: `NotoSans-Light.ttf`, `NotoSans-Regular.ttf`, `NotoSans-Medium.ttf`,
-`NotoSans-Bold.ttf` and their `…Italic.ttf` variants. If a `Tools\fonts\` folder (git-ignored) exists, the conversion
+`NotoSans-Bold.ttf` and their `…Italic.ttf` variants, and for Japanese, Chinese and Korean the Noto Sans CJK
+collections `NotoSansCJK-{Light,Regular,Medium,Bold}.ttc` ([noto-cjk](https://github.com/notofonts/noto-cjk), `Sans/OTC`).
+`Tools\get_fonts.ps1 -Destination <folder>` downloads them all and checks their SHA-256. If a `Tools\fonts\` folder (git-ignored) exists, the conversion
 script copies it there.
 
 ## 5. Play

@@ -663,7 +663,8 @@ namespace PlayroomNative
             Row(page, ref y, "a.memory", memoryMode, 300, "a.memory.d");
             gpu = Field(new TextBox { Text = settings["gpu"] });
             Row(page, ref y, "a.gpu", gpu, 220, "a.gpu.d");
-            nativeRt = Check("a.rt", settings["nativeRt"] != "0");
+            var amdRt = GraphicsCards.AmdRayTracing(settings["gpu"]);
+            nativeRt = Check(amdRt ? "a.rt.amd" : "a.rt", amdRt ? settings["nativeRt"].Trim() == "on" : settings["nativeRt"] != "0");
             if (GraphicsCards.SoftwareRayTracing(settings["gpu"]))
             {
                 nativeRt.Checked = false;
@@ -1037,7 +1038,8 @@ namespace PlayroomNative
             settings["padAutoAssign"] = padAutoAssign.Checked ? "1" : "0";
             settings["invertCameraX"] = invertCameraX.Checked ? "1" : "0";
             settings["invertCameraY"] = invertCameraY.Checked ? "1" : "0";
-            settings["nativeRt"] = nativeRt.Checked ? "1" : "0";
+            // On an AMD card a tick means "on" (the default "1" leaves it off there).
+            settings["nativeRt"] = !nativeRt.Checked ? "0" : GraphicsCards.AmdRayTracing(gpu.Text) ? "on" : "1";
             settings["language"] = ChoiceValue(language);
             settings["overlay"] = ChoiceValue(overlay);
             settings["pipelines"] = ChoiceValue(pipelines);
